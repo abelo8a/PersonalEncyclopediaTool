@@ -1,0 +1,30 @@
+===============================================================================
+                       DERECHOS DE AUTOR Y LICENCIA
+===============================================================================
+
+Copyright (c) 2026 [Abel Ochoa Saucedo]
+
+Todos los derechos reservados.
+
+-------------------------------------------------------------------------------
+1. RESTRICCIONES DE USO Y COMERCIALIZACIÓN
+-------------------------------------------------------------------------------
+* Queda estrictamente prohibida la venta, distribución comercial o monetización 
+  de este software, su código fuente o sus derivados sin el permiso previo y 
+  por escrito del titular de los derechos de autor.
+* Se permite exclusivamente el uso personal, educativo y la visualización del 
+  código dentro de la plataforma GitHub.
+* Si deseas utilizar este proyecto para fines comerciales, debes ponerte en 
+  contacto con el autor original para tramitar una licencia comercial.
+
+-------------------------------------------------------------------------------
+2. CRÉDITOS Y ATRIBUCIÓN
+-------------------------------------------------------------------------------
+* El autor original y creador exclusivo de este proyecto es: 
+  [Abel Ochoa Saucedo / Proyecto Iniciativa Personal].
+* En caso de que se autorice formalmente el uso de fragmentos de este código 
+  en otros proyectos, se debe mantener de forma obligatoria y visible este 
+  aviso de copyright y un enlace directo al repositorio original:
+  https://github.com/abelo8a/PersonalEncyclopediaTool
+* Ningún tercero está autorizado a remover, modificar o falsificar los avisos 
+  de autoría o créditos aquí descritos.
