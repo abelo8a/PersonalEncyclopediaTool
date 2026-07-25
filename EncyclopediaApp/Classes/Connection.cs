@@ -21,7 +21,19 @@ namespace EncyclopediaApp.Data
         /// </summary>
         public SqlConnection GetConnection()
         {
-            return new SqlConnection(_connectionString);
+            // Leemos la cadena "ConnectionStringDB" definida en el App.config
+            string connectionString = ConfigurationManager.ConnectionStrings["ConnectionStringDB"].ConnectionString;
+
+            return new SqlConnection(connectionString);
         }
+
+        public SqlConnection GetConnectionDict()
+        {
+            // Leemos la cadena "ConnectionStringDict" definida en el App.config
+            string connectionStringDict = ConfigurationManager.ConnectionStrings["ConnectionStringDict"].ConnectionString;
+
+            return new SqlConnection(connectionStringDict);
+        }
+
     }
 }

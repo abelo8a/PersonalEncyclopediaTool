@@ -1,4 +1,5 @@
-﻿using System;
+﻿using EncyclopediaApp.Data;
+using System;
 using System.Data;
 using System.Data.SqlClient;
 
@@ -43,10 +44,10 @@ namespace EncyclopediaApp
                 catch (Exception ex)
                 {
                     // PARCHE 3: Corrección de telemetría. Registra la procedencia real "Class: EnglishWord" de forma desacoplada
-                    using (Utilities accessutility = new Utilities())
-                    {
-                        accessutility.InsertExceptionRecord("Class: EnglishWord", "ValidateIfWordIsFoundInDictionary", ex.ToString());
-                    }
+                    Utilities accessutility = new Utilities();
+                    
+                    accessutility.InsertExceptionRecord("Class: EnglishWord", "ValidateIfWordIsFoundInDictionary", ex.ToString());
+                    
                     throw; // Re-lanzamos para control visual de alertas en la capa de UI de WinForms
                 }
             }
@@ -74,10 +75,10 @@ namespace EncyclopediaApp
                 }
                 catch (Exception ex)
                 {
-                    using (Utilities accessutility = new Utilities())
-                    {
-                        accessutility.InsertExceptionRecord("Class: EnglishWord", "AddEnglishWord", ex.ToString());
-                    }
+                    Utilities accessutility = new Utilities();
+                    
+                    accessutility.InsertExceptionRecord("Class: EnglishWord", "AddEnglishWord", ex.ToString());
+                    
                     throw;
                 }
             }
@@ -169,10 +170,10 @@ namespace EncyclopediaApp
                 }
                 catch (Exception ex)
                 {
-                    using (Utilities accessutility = new Utilities())
-                    {
-                        accessutility.InsertExceptionRecord("Class: EnglishWord", "GetEnglishTranslation", ex.ToString());
-                    }
+                    Utilities accessutility = new Utilities();
+                    
+                    accessutility.InsertExceptionRecord("Class: EnglishWord", "GetEnglishTranslation", ex.ToString());
+                    
                     if (datatable != null) datatable.Dispose();
                     throw;
                 }
@@ -201,10 +202,10 @@ namespace EncyclopediaApp
                 catch (Exception ex)
                 {
                     // Registro limpio de auditoría sin alertas visuales que acoplen el código (sin MessageBox)
-                    using (Utilities accessutility = new Utilities())
-                    {
+                    Utilities accessutility = new Utilities();
+                    
                         accessutility.InsertExceptionRecord("Class: EnglishWord", "GetLanguageIdToLearnDefault", ex.ToString());
-                    }
+                    
                     throw; // Re-lanzamos la excepción para control del formulario en la UI
                 }
             }

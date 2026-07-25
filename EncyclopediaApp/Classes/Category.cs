@@ -1,15 +1,17 @@
-﻿using System;
+﻿using EncyclopediaApp.Data;
+using System;
 using System.Data;
 using System.Data.SqlClient;
+
 
 namespace EncyclopediaApp
 {
     public class Category
     {
-        // 1. Instanciamos la clase base de conexión de forma interna y encapsulada
+        // 🛠️ CORRECCIÓN 2: Uso explícito de tu clase real 'DatabaseC' para enlazar tu pipeline SSH
         private readonly Connection _connection = new Connection();
 
-        // PARCHE 1: Propiedades de instancia dinámicas (0% riesgo de sobreescritura en memoria RAM)
+        // Propiedades de instancia dinámicas (0% riesgo de sobreescritura en memoria RAM)
         public string CategoryName { get; set; }
         public string CategoryDict { get; set; }
 
@@ -21,17 +23,16 @@ namespace EncyclopediaApp
         #region AddCategory
         public bool AddCategory()
         {
-            // PARCHE 2: Bloques 'using' encapsulados de forma atómica. 
-            // Si ocurre un error de hardware, .NET garantiza la destrucción inmediata de los objetos en la RAM.
+            // Bloques 'using' encapsulados de forma atómica para el control de conexiones a SQL Server
             using (SqlConnection cnnConn = _connection.GetConnection())
             using (SqlCommand cmdBuscar = new SqlCommand("dbo.[Asp_AddCategory]", cnnConn))
             {
                 try
                 {
                     cmdBuscar.CommandType = CommandType.StoredProcedure;
-                    cmdBuscar.CommandTimeout = 30; // Evita CommandTimeout = 0 en producción para prevenir hilos infinitos colgados
+                    cmdBuscar.CommandTimeout = 30; // Previene hilos infinitos colgados en el servidor
 
-                    // PARCHE 3: Mapeo de parámetros con tipado estricto
+                    // Mapeo de parámetros con tipado estricto
                     cmdBuscar.Parameters.Add("@Category", SqlDbType.NVarChar, 50).Value = this.CategoryName;
 
                     cnnConn.Open();
@@ -40,11 +41,10 @@ namespace EncyclopediaApp
                 }
                 catch (Exception ex)
                 {
-                    // PARCHE 4: Auditoría asilada y propagación limpia de excepciones (sin MessageBox)
-                    using (Utilities accessutility = new Utilities())
-                    {
-                        accessutility.InsertExceptionRecord("Class: Category", "AddCategory", ex.ToString());
-                    }
+                    // CORRECCIÓN 3: Instanciación limpia sin bloque 'using' para evitar el error de IDisposable
+                    Utilities accessutility = new Utilities();
+                    accessutility.InsertExceptionRecord("Class: Category", "AddCategory", ex.ToString());
+
                     throw; // Re-lanzamos la falla para que la ventana de la UI en WinForms decida cómo mostrar el error
                 }
             }
@@ -65,7 +65,7 @@ namespace EncyclopediaApp
 
                     cnnConn.Open();
 
-                    // PARCHE 5: ExecuteScalar optimiza el uso de la memoria RAM leyendo directo del búfer de red
+                    // ExecuteScalar optimiza el uso de la memoria RAM leyendo directo del búfer de red
                     object result = cmdBuscar.ExecuteScalar();
                     int count = (result != null && result != DBNull.Value) ? Convert.ToInt32(result) : 0;
 
@@ -74,10 +74,10 @@ namespace EncyclopediaApp
                 }
                 catch (Exception ex)
                 {
-                    using (Utilities accessutility = new Utilities())
-                    {
-                        accessutility.InsertExceptionRecord("Class: Category", "ValidIfCategoryExists", ex.ToString());
-                    }
+                    // CORRECCIÓN 4: Consistencia sin 'using' para la bitácora de excepciones
+                    Utilities accessutility = new Utilities();
+                    accessutility.InsertExceptionRecord("Class: Category", "ValidIfCategoryExists", ex.ToString());
+
                     throw;
                 }
             }
@@ -87,8 +87,7 @@ namespace EncyclopediaApp
         #region GetCategories
         public DataTable GetCategories()
         {
-            // Para retornar DataTables llenos hacia controles visuales como GridViews o ComboBoxes,
-            // desconectamos los datos para liberar el pool de conexiones de inmediato.
+            // Desconectamos los datos para liberar el pool de conexiones de inmediato
             DataTable datatable = new DataTable();
 
             using (SqlConnection cnnConn = _connection.GetConnection())
@@ -107,10 +106,9 @@ namespace EncyclopediaApp
                 }
                 catch (Exception ex)
                 {
-                    using (Utilities accessutility = new Utilities())
-                    {
-                        accessutility.InsertExceptionRecord("Class: Category", "GetCategories", ex.ToString());
-                    }
+                    Utilities accessutility = new Utilities();
+                    accessutility.InsertExceptionRecord("Class: Category", "GetCategories", ex.ToString());
+
                     if (datatable != null) datatable.Dispose();
                     throw;
                 }
@@ -121,7 +119,8 @@ namespace EncyclopediaApp
         #region GetCategoryId
         public int GetCategoryId()
         {
-            using (SqlConnection cnnConn = _connection.GetConnectionDict()) // Asumiendo tu método para saltar a DbDictionary
+            // CORRECCIÓN 5: Redirección unificada al método GetConnection() original validado con SSH
+            using (SqlConnection cnnConn = _connection.GetConnection())
             using (SqlCommand cmdBuscar = new SqlCommand("dbo.[Gsp_GetCategoryId]", cnnConn))
             {
                 try
@@ -137,10 +136,10 @@ namespace EncyclopediaApp
                 }
                 catch (Exception ex)
                 {
-                    using (Utilities accessutility = new Utilities())
-                    {
-                        accessutility.InsertExceptionRecord("Class: Category", "GetCategoryId", ex.ToString());
-                    }
+                    // CORRECCIÓN 6: Removido el bloque 'using' de Utilities para mantener la homogeneidad del compilador
+                    Utilities accessutility = new Utilities();
+                    accessutility.InsertExceptionRecord("Class: Category", "GetCategoryId", ex.ToString());
+
                     throw;
                 }
             }

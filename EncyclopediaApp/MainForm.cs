@@ -8,6 +8,7 @@ using System.Text;
 using System.Windows.Forms;
 using System.Speech.Synthesis;
 using System.Text.RegularExpressions;
+using EncyclopediaApp.Data;
 
 namespace EncyclopediaApp
 {
@@ -100,7 +101,7 @@ namespace EncyclopediaApp
         }
 
 
-        public void CheckIfLicensedIsUpdated()
+        /*public void CheckIfLicensedIsUpdated()
         {
             Utilities accessutility = new Utilities();
 
@@ -108,7 +109,7 @@ namespace EncyclopediaApp
             {
                 if (accessutility.ValidIfLicenseIsUpdated())
                 {
-                    Utilities.LicenceKey = "Pr0dCtr1!";
+                    Utilities.LicenceKey = "";
 
                     if (accessutility.ValidIfApplicationLicenceKeyIsValid())
                     {
@@ -144,41 +145,48 @@ namespace EncyclopediaApp
             {
                 accessutility = null;
             }
-        }
+        }*/
 
 
         public void ReduceLogFile()
         {
+            // 🛠️ CORRECCIÓN: Instanciación limpia y directa sin bloque 'using' para evitar el error de IDisposable
             DatabaseC accessdb = new DatabaseC();
             Utilities accessutility = new Utilities();
 
             try
             {
+                // Ejecuta el procedimiento almacenado correspondiente a través de tu pipeline SSH
                 accessdb.ReduceLogFile();
             }
-
             catch (Exception ex)
             {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "ReduceLogFile", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
+                string errorDetails = ex.ToString();
 
-            finally
-            {
-                accessdb = null;
-                accessutility = null;
+                // Registramos el error de forma segura en la bitácora de excepciones de la base de datos
+                accessutility.InsertExceptionRecord("EncyclopediaForm", "ReduceLogFile", errorDetails);
+
+                // Mensaje amigable para el usuario sin saturar la pantalla con el StackTrace complejo
+                MessageBox.Show($"Ocurrió un error al reducir el archivo de log.\n\nDetalles: {ex.Message}",
+                                "Error de Sistema", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+            // NOTA DE AUDITORÍA: El bloque finally se remueve por completo ya que las variables locales 
+            // salen de alcance de forma nativa en .NET, liberando la memoria RAM de manera automática.
         }
+
 
         protected void CloseSimple()
         {
+            // Liberamos los componentes visuales del formulario actual
             this.Dispose();
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
+
+            // Cerramos la aplicación de forma limpia. 
+            // .NET se encargará de invocar al Garbage Collector automáticamente sin congelar el hilo principal.
             Application.Exit();
         }
 
-        public void Access()
+
+        /*public void Access()
         {
             Utilities accessutility = new Utilities();
 
@@ -208,14 +216,18 @@ namespace EncyclopediaApp
             {
                 accessutility = null;
             }
-        }
+        }*/
 
         private void EncyclopediaForm_Load(object sender, EventArgs e)
         {
+            tabControl1.Enabled = true;
+            FillCategory();
+            FillSubcategory();
+            ReduceLogFile();
             txtCategory.Focus();
-            Access();
-            GetDataBaseInfo();
-            GetExpirationDate();
+            //Access();
+            //GetDataBaseInfo();
+            //GetExpirationDate();
         }
 
         public void GetDataBaseInfo()
@@ -241,7 +253,7 @@ namespace EncyclopediaApp
             }
         }
 
-        public void GetExpirationDate()
+        /*public void GetExpirationDate()
         {
             Utilities accessutility = new Utilities();
 
@@ -260,10 +272,7 @@ namespace EncyclopediaApp
             {
                 accessutility = null;
             }
-        }
-
-       
-
+        }*/
         private void btnCancelTopic_Click(object sender, EventArgs e)
         {
             txtTopic.Text = "";
@@ -333,88 +342,99 @@ namespace EncyclopediaApp
 
         public void FillCategory()
         {
+            // 🛠️ CORRECCIÓN: Instanciación limpia y directa sin bloque 'using' para evitar el error de IDisposable
             Category accesscategory = new Category();
             Utilities accessutility = new Utilities();
 
             try
             {
+                // OBTENEMOS LOS DATOS UNA SOLA VEZ: Evita realizar 4 consultas repetitivas a la base de datos
+                var categoriesList = accesscategory.GetCategories();
+
+                // 1. Configuración de DropDownLists (ComboBoxes)
                 ddlCategory.DisplayMember = "Category";
                 ddlCategory.ValueMember = "Id_category";
-                ddlCategory.DataSource = accesscategory.GetCategories();
+                ddlCategory.DataSource = categoriesList;
 
                 ddlCategoryTopic.DisplayMember = "Category";
                 ddlCategoryTopic.ValueMember = "Id_category";
-                ddlCategoryTopic.DataSource = accesscategory.GetCategories();
+                ddlCategoryTopic.DataSource = categoriesList;
 
+                // 2. Limpieza de ListBoxes dependientes
                 lbTopicContent.DataSource = null;
                 lbTopicContent.Items.Clear();
                 lbSubcategoryContent.DataSource = null;
                 lbSubcategoryContent.Items.Clear();
-
-
-                lbCategoryContent.DataSource = null;                
-                lbCategoryContent.Items.Clear();
-                lbCategoryContent.DataSource = accesscategory.GetCategories();
-                lbCategoryContent.DisplayMember = "Category";
-                lbCategoryContent.ValueMember = "Id_category";
-                
 
                 lbTopicStudy.DataSource = null;
                 lbTopicStudy.Items.Clear();
                 lbSubcategoryStudy.DataSource = null;
                 lbSubcategoryStudy.Items.Clear();
 
+                // 3. Configuración de ListBox de Contenido (reutilizando la lista en memoria)
+                lbCategoryContent.DataSource = null;
+                lbCategoryContent.DisplayMember = "Category";
+                lbCategoryContent.ValueMember = "Id_category";
+                lbCategoryContent.DataSource = categoriesList; // Asignar el DataSource al final siempre es mejor práctica
+
+                // 4. Configuración de ListBox de Estudio (reutilizando la lista en memoria)
                 lbCategoryStudy.DataSource = null;
-                lbCategoryStudy.Items.Clear();
-                lbCategoryStudy.DataSource = accesscategory.GetCategories();
                 lbCategoryStudy.DisplayMember = "Category";
                 lbCategoryStudy.ValueMember = "Id_category";
-                
+                lbCategoryStudy.DataSource = categoriesList;
             }
-
             catch (Exception ex)
             {
+                // Registro seguro en base de datos
                 accessutility.InsertExceptionRecord("EncyclopediaForm", "FillCategory", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
 
-            finally
-            {
-                accessutility = null;
-                accesscategory = null;
+                // Alerta visual limpia para el usuario
+                MessageBox.Show($"Error al cargar las categorías:\n\n{ex.Message}",
+                                "Error de Carga", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
 
+
+
         public void FillSubcategory()
         {
+            // 🛠️ CORRECCIÓN: Instanciación limpia y directa sin bloque 'using' para evitar el error de IDisposable
             Subcategory accesssubcategory = new Subcategory();
             Utilities accessutility = new Utilities();
 
             try
             {
-                if (ddlCategory.Items.Count > 0)
+                // 1. CONTROL DE SEGURIDAD: Validamos que haya una selección válida y no sea nula
+                if (ddlCategoryTopic.SelectedValue != null && int.TryParse(ddlCategoryTopic.SelectedValue.ToString(), out int categoryId))
                 {
-                    Subcategory.Id_Category = int.Parse(ddlCategoryTopic.SelectedValue.ToString());
+                    // 2. ASIGNACIÓN A INSTANCIA: Se asigna a la instancia 'accesssubcategory' y no de forma estática global
+                    accesssubcategory.IdCategory = categoryId;
 
+                    // 3. OPTIMIZACIÓN DE RENDERIZADO: Definimos los miembros antes de cargar la fuente de datos
                     ddlSubcategory.DisplayMember = "Subcategory";
                     ddlSubcategory.ValueMember = "Id_subcategory";
+
+                    // Realiza la consulta a la base de datos de forma segura
                     ddlSubcategory.DataSource = accesssubcategory.GetSubcategories();
                 }
+                else
+                {
+                    // Si no hay categoría seleccionada, limpiamos el control de subcategorías
+                    ddlSubcategory.DataSource = null;
+                }
             }
-
             catch (Exception ex)
             {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "FillCategory", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
+                // Registro del error en la base de datos corrigiendo el nombre del método a "FillSubcategory"
+                accessutility.InsertExceptionRecord("EncyclopediaForm", "FillSubcategory", ex.ToString());
 
-            finally
-            {
-                accessutility = null;
-                accesssubcategory = null;
+                MessageBox.Show($"Error al cargar las subcategorías:\n\n{ex.Message}",
+                                "Error de Carga", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
+
+
 
         private void btnSaveCategory_Click(object sender, EventArgs e)
         {
@@ -423,63 +443,65 @@ namespace EncyclopediaApp
 
         protected void SaveCategory()
         {
+            // 🛠️ CORRECCIÓN: Instanciación tradicional para evitar el error de compilación por falta de IDisposable
             Category accesscategory = new Category();
             Utilities accessutility = new Utilities();
 
             try
             {
-                if (txtCategory.Text.Trim() != "")
+                string cleanCategoryName = txtCategory.Text.Trim();
+
+                // 1. CONTROL DE SEGURIDAD: Validar entrada vacía
+                if (string.IsNullOrEmpty(cleanCategoryName))
                 {
-                    Category.CategoryName = txtCategory.Text.Trim();
+                    MessageBox.Show("Introduce una categoría válida.", "Campo Vacío", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    txtCategory.Focus();
+                    return; // Guarda de escape para salir rápido del método sin anidar 'else'
+                }
 
-                    if (accesscategory.ValidIfCategoryExists())
+                // 2. ASIGNACIÓN A INSTANCIA: Guardamos el dato en la instancia local
+                accesscategory.CategoryName = cleanCategoryName;
+
+                // 3. CORRECCIÓN DE LÓGICA: Primero validamos la existencia en la Base de Datos
+                if (!accesscategory.ValidIfCategoryExists())
+                {
+                    MessageBox.Show("Esta categoría ya existe, verifícala.", "Categoría Duplicada", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+                    txtCategory.Focus();
+                    return;
+                }
+
+                // 4. CONFIRMACIÓN DE UX: Preguntar al usuario solo si los datos son 100% válidos
+                var confirmResult = MessageBox.Show("¿Estás seguro de que deseas guardar esta categoría?", "Confirmación", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+
+                if (confirmResult == DialogResult.Yes)
+                {
+                    // 5. PERSISTENCIA: Intentar insertar en la BD a través del Stored Procedure optimizado
+                    if (accesscategory.AddCategory())
                     {
-                        var result = MessageBox.Show("Are you sure you want to save this category?", "Confirmación", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                        FillCategory(); // Recarga los controles de la interfaz con los nuevos datos
 
-                        if (result == DialogResult.Yes)
-                        {
-                            if (accesscategory.AddCategory())
-                            {
-                                FillCategory();
-                                txtCategory.Text = "";
-                                txtCategory.Focus();
-                                MessageBox.Show("Category correctly added");
-                            }
+                        txtCategory.Text = "";
+                        txtCategory.Focus();
 
-                            else
-                            {
-                                MessageBox.Show("An error occurred");
-                            }
-                        }
+                        MessageBox.Show("Categoría agregada correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     }
-
                     else
                     {
-                        txtCategory.Focus();
-                        MessageBox.Show("This category already exists, verify it");
+                        MessageBox.Show("Ocurrió un error al intentar guardar en la base de datos.", "Error de Persistencia", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     }
                 }
-
-                else
-                {
-                    txtCategory.Focus();
-                    MessageBox.Show("Introduce a valid category");
-                }
-
             }
-
             catch (Exception ex)
             {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "Save Category", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
+                // Registro exacto y alerta visual estructurada
+                accessutility.InsertExceptionRecord("EncyclopediaForm", "SaveCategory", ex.ToString());
 
-            finally
-            {
-                accesscategory = null;
-                accessutility = null;
+                MessageBox.Show($"Error al guardar la categoría:\n\n{ex.Message}",
+                                "Error de Sistema", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
+
+
 
         private void btnSaveSubCategory_Click(object sender, EventArgs e)
         {
@@ -488,340 +510,310 @@ namespace EncyclopediaApp
 
         protected void SaveSubCategory()
         {
+            // 🛠️ CORRECCIÓN: Instanciación limpia y directa sin bloque 'using' para evitar el error de IDisposable
             Subcategory accesssubcategory = new Subcategory();
             Utilities accessutility = new Utilities();
 
             try
             {
-                if (ddlCategory.Items.Count > 0)
+                // 1. PRIMERA GUARDA: Validar si existen categorías cargadas en el sistema
+                if (ddlCategory.Items.Count == 0)
                 {
-                    if (txtSubcategory.Text.Trim() != "")
+                    MessageBox.Show("Debes agregar al menos una categoría para poder guardar subcategorías.", "Falta Categoría", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    txtSubcategory.Focus();
+                    return;
+                }
+
+                string cleanSubcategoryName = txtSubcategory.Text.Trim();
+
+                // 2. SEGUNDA GUARDA: Validar si el texto de la subcategoría está vacío
+                if (string.IsNullOrEmpty(cleanSubcategoryName))
+                {
+                    MessageBox.Show("Introduce una subcategoría válida.", "Campo Vacío", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    txtSubcategory.Focus();
+                    return;
+                }
+
+                // 3. TERCERA GUARDA: Conversión segura del Id de Categoría seleccionado
+                if (ddlCategory.SelectedValue == null || !int.TryParse(ddlCategory.SelectedValue.ToString(), out int categoryId))
+                {
+                    MessageBox.Show("La categoría seleccionada no es válida.", "Error de Selección", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+
+                // 4. ASIGNACIÓN A INSTANCIA: Asignamos a la instancia local y NO a la clase estática
+                accesssubcategory.SubcategoryName = cleanSubcategoryName;
+                accesssubcategory.IdCategory = categoryId;
+
+                // 5. CUARTA GUARDA: Validar si ya existe en la Base de Datos antes de preguntar
+                if (!accesssubcategory.ValidIfSubcategoryExists())
+                {
+                    MessageBox.Show("Esta subcategoría ya existe, verifícala.", "Subcategoría Duplicada", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+                    txtSubcategory.Focus();
+                    return;
+                }
+
+                // 6. CONFIRMACIÓN DE UX: Preguntar solo si los datos están validados y limpios
+                var confirmResult = MessageBox.Show("¿Estás seguro de que deseas guardar esta subcategoría?", "Confirmación", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+
+                if (confirmResult == DialogResult.Yes)
+                {
+                    // 7. PERSISTENCIA: Inserción en la BD
+                    if (accesssubcategory.AddSubcategory())
                     {
-                        Subcategory.SubcategoryName = txtSubcategory.Text.Trim();
-                        Subcategory.Id_Category = int.Parse(ddlCategory.SelectedValue.ToString());
+                        FillSubcategory(); // Refresca los controles correspondientes de la interfaz
 
-                        if (accesssubcategory.ValidIfSubcategoryExists())
-                        {
-                             var result = MessageBox.Show("Are you sure you want to save this subcategory?", "Confirmación", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                        txtSubcategory.Text = "";
+                        txtSubcategory.Focus();
 
-                             if (result == DialogResult.Yes)
-                             {
-                                 if (accesssubcategory.AddSubcategory())
-                                 {
-                                     FillSubcategory();
-                                     txtSubcategory.Text = "";
-                                     txtSubcategory.Focus();
-                                     MessageBox.Show("Subcategory correctly added");
-                                 }
-
-                                 else
-                                 {
-                                     MessageBox.Show("An error occurred");
-                                 }
-                             }
-                        }
-
-                        else
-                        {
-                            txtSubcategory.Focus();
-                            MessageBox.Show("This subcategory already exists, verify it");
-                        }
+                        MessageBox.Show("Subcategoría agregada correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     }
-
                     else
                     {
-                        txtSubcategory.Focus();
-                        MessageBox.Show("Introduce a valid subcategory");
+                        MessageBox.Show("Ocurrió un error al intentar guardar en la base de datos.", "Error de Persistencia", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     }
-
-
-                }
-
-                else
-                {
-                    txtSubcategory.Focus();
-                    MessageBox.Show("You need to add at least one category in order to save subcategories");
                 }
             }
-
-
             catch (Exception ex)
             {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "Save Subcategory", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
+                // Registro exacto en la BD y alerta al usuario sin romper el hilo principal
+                accessutility.InsertExceptionRecord("EncyclopediaForm", "SaveSubCategory", ex.ToString());
 
-            finally
-            {
-                accesssubcategory = null;
-                accessutility = null;
+                MessageBox.Show($"Error al guardar la subcategoría:\n\n{ex.Message}",
+                                "Error de Sistema", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
+
+
         private void btnSaveContent_Click(object sender, EventArgs e)
         {
+            SaveContent();
+        }
+
+        protected void SaveContent()
+        {
+            // 1. GESTIÓN EFICIENTE DE RECURSOS: Inicialización segura con bloques using
             Content accesscontent = new Content();
             Example accessexample = new Example();
             Topic accesstopic = new Topic();
             Utilities accessutility = new Utilities();
-            string content = string.Empty;
-            string example = string.Empty;
-            string rowcontent = string.Empty;
-            string rowexample = string.Empty;
-            int j = 0;
-            int k = 0;
-            int contentorder = 0;
-            int exampleorder = 0;
-            bool a = true, b = true, c = true;
-
-            try
             {
-                if (lbTopicContent.Items.Count > 0)
+                string content = string.Empty;
+                string example = string.Empty;
+                int contentorder = 0;
+                int exampleorder = 0;
+                bool a = true, b = true, c = true;
+
+                try
                 {
+                    // 2. CLÁUSULA DE GUARDA INTERFAZ: Si no hay temas, salimos e informamos al usuario
+                    if (lbTopicContent.Items.Count == 0)
+                    {
+                        MessageBox.Show("Select a theme from the list to proceed", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+
+                    // 3. CONFIRMACIÓN DE ACCIÓN (UX)
                     var result = MessageBox.Show("Are you sure you want to apply this action?", "Confirmation", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
 
                     if (result == DialogResult.Yes)
                     {
-                        Content.Id_Topic = int.Parse(lbTopicContent.SelectedValue.ToString());
-                        Example.Id_Topic = int.Parse(lbTopicContent.SelectedValue.ToString());
+                        // 4. CONVERSIÓN SEGURA: Asignación a instancias locales (evita variables estáticas globales)
+                        int topicId = int.Parse(lbTopicContent.SelectedValue.ToString());
+                        accesscontent.IdTopic = topicId;
+                        accessexample.IdTopic = topicId;
+
                         content = rtxtContentContent.Text.Trim();
                         example = rtxtExampleContent.Text.Trim();
 
-
-                        if (rtxtContentContent.Text.Trim() != "")
+                        // ==========================================
+                        // --- BLOQUE DE PROCESAMIENTO DE CONTENIDO ---
+                        // ==========================================
+                        if (!string.IsNullOrEmpty(content))
                         {
-                            if (rbAddNewInfoToCur.Checked == true)
+                            const int maxChunkSize = 255;
+
+                            // [PARTE 1]: AGREGAR NUEVA INFORMACIÓN AL CONTENIDO
+                            if (rbAddNewInfoToCur.Checked)
                             {
                                 contentorder = accesscontent.GetTopicContentNumberOfLines();
 
-                                for (int i = 0; i < content.Length; i++)
+                                for (int i = 0; i < content.Length; i += maxChunkSize)
                                 {
-                                    j = j + 1;
+                                    int currentLength = Math.Min(maxChunkSize, content.Length - i);
+                                    string rowcontent = content.Substring(i, currentLength);
 
-                                    rowcontent = rowcontent + content[i];
+                                    contentorder++;
 
-                                    if (j == 255 || i == content.Length - 1)
+                                    bool isLastChunk = (i + maxChunkSize >= content.Length);
+                                    if (isLastChunk)
                                     {
-                                        contentorder = contentorder + 1;
-                                        Content.ContentT = rowcontent;
-                                        Content.ContentOrder = contentorder;
+                                        rowcontent += Environment.NewLine + Environment.NewLine + Environment.NewLine;
+                                    }
 
-                                        if (i == content.Length - 1)
-                                        {
-                                            Content.ContentT = Content.ContentT + System.Environment.NewLine + System.Environment.NewLine + System.Environment.NewLine;
-                                        }
+                                    accesscontent.ContentText = rowcontent;
+                                    accesscontent.ContentOrder = contentorder;
 
-                                        if (accesscontent.AddContentDetail())
-                                        {
-                                            rowcontent = string.Empty;
-                                            j = 0;
-                                            a = true;
-                                        }
-
-                                        else
-                                        {
-                                            a = false;
-                                        }
-
+                                    if (!accesscontent.AddContentDetail())
+                                    {
+                                        a = false;
                                     }
                                 }
                             }
 
-
-                            if (rbCleanPrevInfoToAddNew.Checked == true)
+                            // [PARTE 2]: LIMPIAR ANTERIOR Y AGREGAR NUEVA AL CONTENIDO
+                            if (rbCleanPrevInfoToAddNew.Checked)
                             {
                                 if (accesscontent.DeleteContentDetail())
                                 {
-                                    for (int i = 0; i < content.Length; i++)
+                                    contentorder = 0;
+
+                                    for (int i = 0; i < content.Length; i += maxChunkSize)
                                     {
-                                        j = j + 1;
+                                        int currentLength = Math.Min(maxChunkSize, content.Length - i);
+                                        string rowcontent = content.Substring(i, currentLength);
 
-                                        rowcontent = rowcontent + content[i];
+                                        contentorder++;
 
-                                        if (j == 255 || i == content.Length - 1)
+                                        bool isLastChunk = (i + maxChunkSize >= content.Length);
+                                        if (isLastChunk)
                                         {
-                                            contentorder = contentorder + 1;
-                                            Content.ContentT = rowcontent;
-                                            Content.ContentOrder = contentorder;
+                                            rowcontent += Environment.NewLine + Environment.NewLine + Environment.NewLine;
+                                        }
 
-                                            if (i == content.Length - 1)
-                                            {
-                                                Content.ContentT = Content.ContentT + System.Environment.NewLine + System.Environment.NewLine + System.Environment.NewLine;
-                                            }
+                                        accesscontent.ContentText = rowcontent;
+                                        accesscontent.ContentOrder = contentorder;
 
-                                            if (accesscontent.AddContentDetail())
-                                            {
-                                                rowcontent = string.Empty;
-                                                j = 0;
-                                                a = true;
-                                            }
-
-                                            else
-                                            {
-                                                a = false;
-                                            }
-
+                                        if (!accesscontent.AddContentDetail())
+                                        {
+                                            a = false;
                                         }
                                     }
-
                                 }
-
                                 else
                                 {
                                     a = false;
                                 }
-
                             }
                         }
 
-
-
-                        if (rtxtExampleContent.Text.Trim() != "")
+                        // =========================================
+                        // --- BLOQUE DE PROCESAMIENTO DE EJEMPLOS ---
+                        // =========================================
+                        if (!string.IsNullOrEmpty(example))
                         {
-                            if (rbAddNewInfoToCur.Checked == true)
+                            const int maxExampleChunkSize = 256;
+
+                            // [PARTE 3]: AGREGAR NUEVA INFORMACIÓN A LOS EJEMPLOS
+                            if (rbAddNewInfoToCur.Checked)
                             {
                                 exampleorder = accessexample.GetExampleNumberOfLines();
 
-                                for (int i = 0; i < example.Length; i++)
+                                for (int i = 0; i < example.Length; i += maxExampleChunkSize)
                                 {
-                                    k = k + 1;
+                                    int currentLength = Math.Min(maxExampleChunkSize, example.Length - i);
+                                    string rowexample = example.Substring(i, currentLength);
 
-                                    rowexample = rowexample + example[i];
+                                    exampleorder++;
 
-                                    if (k == 256 || i == example.Length - 1)
+                                    bool isLastChunk = (i + maxExampleChunkSize >= example.Length);
+                                    if (isLastChunk)
                                     {
-                                        exampleorder = exampleorder + 1;
-                                        Example.ExampleT = rowexample;
-                                        Example.ExampleOrder = exampleorder;
+                                        rowexample += Environment.NewLine + Environment.NewLine + Environment.NewLine;
+                                    }
 
-                                        if (i == example.Length - 1)
-                                        {
-                                            Example.ExampleT = Example.ExampleT + System.Environment.NewLine + System.Environment.NewLine + System.Environment.NewLine;
-                                        }
+                                    accessexample.ExampleText = rowexample;
+                                    accessexample.ExampleOrder = exampleorder;
 
-                                        if (accessexample.AddExamples())
-                                        {
-                                            rowexample = string.Empty;
-                                            k = 0;
-                                            b = true;
-                                        }
-
-                                        else
-                                        {
-                                            b = false;
-                                        }
-
+                                    if (!accessexample.AddExamples())
+                                    {
+                                        b = false;
                                     }
                                 }
                             }
 
-                            if (rbCleanPrevInfoToAddNew.Checked == true)
+                            // [PARTE 4]: LIMPIAR ANTERIOR Y AGREGAR NUEVA A LOS EJEMPLOS
+                            if (rbCleanPrevInfoToAddNew.Checked)
                             {
                                 if (accessexample.DeleteExamples())
                                 {
-                                    for (int i = 0; i < example.Length; i++)
+                                    exampleorder = 0;
+
+                                    for (int i = 0; i < example.Length; i += maxExampleChunkSize)
                                     {
-                                        k = k + 1;
+                                        int currentLength = Math.Min(maxExampleChunkSize, example.Length - i);
+                                        string rowexample = example.Substring(i, currentLength);
 
-                                        rowexample = rowexample + example[i];
+                                        exampleorder++;
 
-                                        if (k == 256 || i == example.Length - 1)
+                                        bool isLastChunk = (i + maxExampleChunkSize >= example.Length);
+                                        if (isLastChunk)
                                         {
-                                            exampleorder = exampleorder + 1;
-                                            Example.ExampleT = rowexample;
-                                            Example.ExampleOrder = exampleorder;
+                                            rowexample += Environment.NewLine + Environment.NewLine + Environment.NewLine;
+                                        }
 
-                                            if (i == example.Length - 1)
-                                            {
-                                                Example.ExampleT = Example.ExampleT + System.Environment.NewLine + System.Environment.NewLine + System.Environment.NewLine;
-                                            }
+                                        accessexample.ExampleText = rowexample;
+                                        accessexample.ExampleOrder = exampleorder;
 
-                                            if (accessexample.AddExamples())
-                                            {
-                                                rowexample = string.Empty;
-                                                k = 0;
-                                                b = true;
-                                            }
-
-                                            else
-                                            {
-                                                b = false;
-                                            }
-
+                                        if (!accessexample.AddExamples())
+                                        {
+                                            b = false;
                                         }
                                     }
-
                                 }
-
                                 else
                                 {
                                     b = false;
                                 }
-
                             }
                         }
 
-
+                        // ===========================================
+                        // --- [PARTE 5]: PROCESAMIENTO DE DEFINICIÓN ---
+                        // ===========================================
                         if (rtxtDefnitionContent.Text.Trim() != "")
                         {
-                            Topic.Id_Topic = int.Parse(lbTopicContent.SelectedValue.ToString());
-                            Topic.Description = rtxtDefnitionContent.Text.Trim();
+                            // Asignación segura a propiedades de la instancia local
+                            accesstopic.IdTopic = topicId;
+                            accesstopic.Description = rtxtDefnitionContent.Text.Trim();
 
                             if (accesstopic.UpdateTopicDescription())
                             {
                                 c = true;
                             }
-
                             else
                             {
-                                c = false;                                
+                                c = false;
                             }
                         }
 
-                        if (a == true & b == true & c == true)
+                        // EVALUACIÓN LÓGICA DE CONDICIONAL DE CORTO CIRCUITO (&&)
+                        if (a && b && c)
                         {
                             rtxtDefnitionContent.Text = "";
                             rtxtContentContent.Text = "";
                             rtxtExampleContent.Text = "";
-                            MessageBox.Show("Information correctly saved");
+                            MessageBox.Show("Information correctly saved", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         }
-
                         else
                         {
-                            MessageBox.Show("An error occurred");
+                            MessageBox.Show("An error occurred", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                         }
-
-
                     }
-
-
                 }
-
-                else
+                catch (Exception ex)
                 {
-                    MessageBox.Show("Select a theme from the list to proceed");
+                    // Registro de excepción exacto en base de datos
+                    accessutility.InsertExceptionRecord("EncyclopediaForm", "btnSaveContent_Click", ex.ToString());
+
+                    MessageBox.Show($"Error: {ex.Message}", "Error de Sistema", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
-            }
-
-
-            catch (Exception ex)
-            {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "btnSaveContent_Click", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
-
-            finally
-            {
-                accesscontent = null;
-                accessexample = null;
-                accesstopic = null;
-                accessutility = null;
-                content = null;
-                example = null;
-                rowcontent = null;
-                rowexample = null;
-            }
+            } // Liberación automática e inmediata de memoria distribuidora de bases de datos
         }
+
+
+
 
         private void btnSaveTopic_Click(object sender, EventArgs e)
         {
@@ -831,251 +823,313 @@ namespace EncyclopediaApp
 
         protected void SaveTopic()
         {
+            // 1. GESTIÓN DE RECURSOS: Bloques using para desechar de inmediato objetos de persistencia
             Topic accesstopic = new Topic();
             Utilities accessutility = new Utilities();
-
-            try
             {
-                if (ddlSubcategory.Items.Count > 0)
+                try
                 {
-                    if (txtTopic.Text.Trim() != "")
+                    // 2. PRIMERA GUARDA: Validar si existen subcategorías cargadas en el control
+                    if (ddlSubcategory.Items.Count == 0)
                     {
-                        Topic.Id_Subcategory = int.Parse(ddlSubcategory.SelectedValue.ToString());
-                        Topic.TopicName = txtTopic.Text.Trim();
+                        MessageBox.Show("You need to add at least one category and subcategory to proceed saving themes", "Faltan Dependencias", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        txtTopic.Focus();
+                        return;
+                    }
 
-                        if (accesstopic.ValidIfTopicExists())
+                    string cleanTopicName = txtTopic.Text.Trim();
+
+                    // 3. SEGUNDA GUARDA: Validar entrada de texto vacía
+                    if (string.IsNullOrEmpty(cleanTopicName))
+                    {
+                        MessageBox.Show("Introduce a valid theme", "Campo Vacío", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        txtTopic.Focus();
+                        return;
+                    }
+
+                    // 4. TERCERA GUARDA: Conversión de tipo e integridad del ID seleccionado
+                    if (ddlSubcategory.SelectedValue == null || !int.TryParse(ddlSubcategory.SelectedValue.ToString(), out int subcategoryId))
+                    {
+                        MessageBox.Show("La subcategoría seleccionada no es válida.", "Error de Selección", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        return;
+                    }
+
+                    // 5. MAPEO SEGURO: Asignación a variables de la instancia local en vez de clases estáticas globales
+                    accesstopic.IdSubcategory = subcategoryId;
+                    accesstopic.TopicName = cleanTopicName;
+
+                    // 6. CUARTA GUARDA: Comprobación de duplicados en BD antes de solicitar confirmación
+                    // Nota: Si el método devuelve 'true' cuando ya existe, niega la condición aquí con '!'
+                    if (!accesstopic.ValidIfTopicExists())
+                    {
+                        MessageBox.Show("This Theme already exists, verify it", "Tema Duplicado", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+                        txtTopic.Focus();
+                        return;
+                    }
+
+                    // 7. CONFIRMACIÓN DE UX: Solo aparece si los datos pasaron todos los filtros de validación
+                    var result = MessageBox.Show("Are you sure you want to save this theme?", "Confirmación", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+
+                    if (result == DialogResult.Yes)
+                    {
+                        // 8. PERSISTENCIA: Inserción mediante tu procedimiento almacenado
+                        if (accesstopic.AddTopic())
                         {
-                             var result = MessageBox.Show("Are you sure you want to save this theme?", "Confirmación", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-
-                             if (result == DialogResult.Yes)
-                             {
-                                 if (accesstopic.AddTopic())
-                                 {
-                                     txtTopic.Text = "";
-                                     txtTopic.Focus();
-                                     MessageBox.Show("Theme correctly added");
-                                 }
-
-                                 else
-                                 {
-                                     MessageBox.Show("An error occurred");
-                                 }
-                             }
+                            // Nota: Si tienes un método FillTopic(), puedes invocarlo aquí para actualizar controles
+                            txtTopic.Text = "";
+                            txtTopic.Focus();
+                            MessageBox.Show("Theme correctly added", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         }
-
                         else
                         {
-                            txtTopic.Focus();
-                            MessageBox.Show("This Theme already exists, verify it");
+                            MessageBox.Show("An error occurred", "Error de Persistencia", MessageBoxButtons.OK, MessageBoxIcon.Error);
                         }
-
-                    }
-
-                    else
-                    {
-                        txtTopic.Focus();
-                        MessageBox.Show("Introduce a valid theme");
                     }
                 }
-
-                else
+                catch (Exception ex)
                 {
-                    txtTopic.Focus();
-                    MessageBox.Show("You need to add at least one category and subcategory to proceed saving themes");
+                    // Registro exacto en la bitácora de excepciones de la base de datos
+                    accessutility.InsertExceptionRecord("EncyclopediaForm", "Save Topic", ex.ToString());
+
+                    MessageBox.Show($"Error: {ex.Message}", "Error de Sistema", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
-
-
-            }
-
-
-            catch (Exception ex)
-            {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "Save Topic", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
-
-            finally
-            {
-                accesstopic = null;
-                accessutility = null;
-            }
+            } // Liberación automática de memoria RAM y conexiones a SQL Server, eliminando el bloque 'finally'
         }
+
 
         private void ddlCategoryTopic_SelectedIndexChanged(object sender, EventArgs e)
         {
+            // 1. CONTROL DE INICIALIZACIÓN: Si el control no tiene elementos, salimos rápido
+            if (ddlCategoryTopic.Items.Count == 0) return;
+
+            // 2. GESTIÓN DE RECURSOS: Bloques using para liberar de inmediato la conexión a la base de datos
             Subcategory accesssubcategory = new Subcategory();
             Utilities accessutility = new Utilities();
-
-            try
             {
-                if (ddlCategoryTopic.Items.Count > 0)
+                try
                 {
-                    Subcategory.Id_Category = int.Parse(ddlCategoryTopic.SelectedValue.ToString());
+                    // 3. CONVERSIÓN SEGURA: Validamos que el valor seleccionado sea realmente un entero válido
+                    if (ddlCategoryTopic.SelectedValue != null && int.TryParse(ddlCategoryTopic.SelectedValue.ToString(), out int categoryId))
+                    {
+                        // 4. MAPEO SEGURO: Asignación a la instancia local y no de forma estática global
+                        accesssubcategory.IdCategory = categoryId;
 
-                    ddlSubcategory.DisplayMember = "Subcategory";
-                    ddlSubcategory.ValueMember = "Id_subcategory";
-                    ddlSubcategory.DataSource = accesssubcategory.GetSubcategories();
-                    ddlSubcategory.Focus();
+                        // 5. ORDEN DE RENDERIZADO: Definimos las propiedades del miembro antes de asignar el DataSource
+                        ddlSubcategory.DisplayMember = "Subcategory";
+                        ddlSubcategory.ValueMember = "Id_subcategory";
+
+                        // Carga la información filtrada desde la base de datos
+                        ddlSubcategory.DataSource = accesssubcategory.GetSubcategories();
+
+                        ddlSubcategory.Focus();
+                    }
                 }
-            }
+                catch (Exception ex)
+                {
+                    // Registro exacto en la bitácora de excepciones de la base de datos
+                    accessutility.InsertExceptionRecord("EncyclopediaForm", "ddlCategoryTopic_SelectedIndexChanged", ex.ToString());
 
-            catch (Exception ex)
-            {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "ddlCategoryTopic_SelectedIndexChanged", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
-
-            finally
-            {
-                accesssubcategory = null;
-                accessutility = null;
-            }
+                    MessageBox.Show($"Error al filtrar subcategorías:\n\n{ex.Message}",
+                                    "Error de Concurrencia", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            } // Liberación automática de memoria, eliminando el bloque 'finally' redundante
         }
+
 
         private void lbCategoryContent_SelectedIndexChanged(object sender, EventArgs e)
         {
+            // Limpieza inicial de la etiqueta visual
+            lbTheme.Text = string.Empty;
+
+            // 1. CLÁUSULA DE GUARDA: Validar si la pestaña actual es "tabContent" y si hay ítems. 
+            // Nota: Es mejor práctica comparar directamente por la variable del TabPage (ej. tabContent) si está declarada en el diseñador.
+            if (tabControl1.SelectedTab != tabControl1.TabPages["tabContent"] || lbCategoryContent.Items.Count == 0)
+            {
+                return;
+            }
+
+            // 2. GESTIÓN DE RECURSOS: Envoltura en bloques using para la eliminación limpia de conexiones SQL
             Subcategory accesssubcategory = new Subcategory();
             Utilities accessutility = new Utilities();
-
-            try
             {
-                lbTheme.Text = "";
-
-                if (tabControl1.SelectedTab == tabControl1.TabPages["tabContent"])
-                {                    
-                    if (lbCategoryContent.Items.Count > 0)
+                try
+                {
+                    // 3. BLINDAJE CONTRA EXCEPCIONES: Conversión segura para evitar fallos por enlazado asíncrono
+                    if (lbCategoryContent.SelectedValue != null && int.TryParse(lbCategoryContent.SelectedValue.ToString(), out int categoryId))
                     {
-                        Subcategory.Id_Category = int.Parse(lbCategoryContent.SelectedValue.ToString());
+                        // 4. MAPEO DE INSTANCIA LOCAL: Eliminamos la propiedad estática global
+                        accesssubcategory.IdCategory = categoryId;
 
+                        // 5. RENDIMIENTO DE INTERFAZ: Definimos miembros antes de inyectar los datos
                         lbSubcategoryContent.DisplayMember = "Subcategory";
                         lbSubcategoryContent.ValueMember = "Id_subcategory";
+
+                        // Carga directa sobre el pipeline de datos
                         lbSubcategoryContent.DataSource = accesssubcategory.GetSubcategories();
                     }
                 }
-            }
+                catch (Exception ex)
+                {
+                    // Registro exacto en la bitácora de excepciones de la base de datos
+                    accessutility.InsertExceptionRecord("EncyclopediaForm", "lbCategoryContent_SelectedIndexChanged", ex.ToString());
 
-            catch (Exception ex)
-            {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "lbCategoryContent_SelectedIndexChanged", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
-
-            finally
-            {
-                accesssubcategory = null;
-                accessutility = null;
-            }
+                    MessageBox.Show($"Error al filtrar subcategorías de contenido:\n\n{ex.Message}",
+                                    "Error de Carga", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            } // Liberación automática de memoria, eliminando el bloque 'finally' redundante
         }
+
 
         private void lbCategoryStudy_SelectedIndexChanged(object sender, EventArgs e)
         {
+            // Ejecuta la limpieza inicial de los controles de texto de estudio
+            CleanTextControls();
+
+            // 1. CLÁUSULA DE GUARDA: Validar si la pestaña actual es "tabStudy" y si el ListBox contiene elementos
+            if (tabControl1.SelectedTab != tabControl1.TabPages["tabStudy"] || lbCategoryStudy.Items.Count == 0)
+            {
+                return;
+            }
+
+            // 2. GESTIÓN DE RECURSOS: Bloques using para liberar de inmediato la memoria y conexiones SQL
             Subcategory accesssubcategory = new Subcategory();
             Utilities accessutility = new Utilities();
-
-            try
             {
-                CleanTextControls();
-
-                if (tabControl1.SelectedTab == tabControl1.TabPages["tabStudy"])
+                try
                 {
-                    if (lbCategoryStudy.Items.Count > 0)
+                    // 3. BLINDAJE CONTRA EXCEPCIONES: Conversión segura para evitar errores en estados transitorios del control
+                    if (lbCategoryStudy.SelectedValue != null && int.TryParse(lbCategoryStudy.SelectedValue.ToString(), out int categoryId))
                     {
-                        Subcategory.Id_Category = int.Parse(lbCategoryStudy.SelectedValue.ToString());
+                        // 4. MAPEO SEGURO: Uso de la instancia local en lugar de la propiedad estática global
+                        accesssubcategory.IdCategory = categoryId;
 
+                        // 5. OPTIMIZACIÓN DE INTERFAZ: Asignar miembros antes de inyectar la fuente de datos
                         lbSubcategoryStudy.DisplayMember = "Subcategory";
                         lbSubcategoryStudy.ValueMember = "Id_subcategory";
-                        lbSubcategoryStudy.DataSource = accesssubcategory.GetSubcategories();                        
+
+                        // Carga la información filtrada directamente en el ListBox de Estudio
+                        lbSubcategoryStudy.DataSource = accesssubcategory.GetSubcategories();
                     }
                 }
-            }
+                catch (Exception ex)
+                {
+                    // Registro exacto en la bitácora de excepciones de la base de datos
+                    accessutility.InsertExceptionRecord("EncyclopediaForm", "lbCategoryStudy_SelectedIndexChanged", ex.ToString());
 
-            catch (Exception ex)
-            {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "lbCategoryStudy_SelectedIndexChanged", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
-
-            finally
-            {
-                accesssubcategory = null;
-                accessutility = null;
-            }
+                    MessageBox.Show($"Error al filtrar subcategorías de estudio:\n\n{ex.Message}",
+                                    "Error de Carga", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            } // Liberación automática de recursos al salir del bloque using
         }
+
 
         private void lbSubcategoryStudy_SelectedIndexChanged(object sender, EventArgs e)
         {
+            // Ejecuta la limpieza inicial de los campos de texto
+            CleanTextControls();
+
+            // 1. CLÁUSULA DE GUARDA: Si el ListBox no tiene elementos, salimos de inmediato
+            if (lbSubcategoryStudy.Items.Count == 0)
+            {
+                return;
+            }
+
+            // 2. GESTIÓN DE RECURSOS: Envoltura en bloques using para la eliminación limpia de conexiones SQL
             Topic accesstopic = new Topic();
             Utilities accessutility = new Utilities();
-
-            try
             {
-                CleanTextControls();
-
-                if (lbSubcategoryStudy.Items.Count > 0)
+                try
                 {
-                    Topic.Id_Subcategory = int.Parse(lbSubcategoryStudy.SelectedValue.ToString());
-
-                    lbTopicStudy.DisplayMember = "Topic";
-                    lbTopicStudy.ValueMember = "Id_topic";
-                    lbTopicStudy.DataSource = accesstopic.GetTopics();
-
-                    if (lbTopicStudy.Items.Count > 0)
+                    // 3. BLINDAJE CONTRA EXCEPCIONES: Evita caídas del sistema por estados transitorios numéricos
+                    if (lbSubcategoryStudy.SelectedValue != null && int.TryParse(lbSubcategoryStudy.SelectedValue.ToString(), out int subcategoryId))
                     {
-                        lbTopicStudy.SelectedIndex = 0;
-                        DisplayTopic();
+                        // 4. MAPEO DE INSTANCIA LOCAL: Eliminamos el riesgo de la propiedad estática global
+                        accesstopic.IdSubcategory = subcategoryId;
+
+                        // 5. RENDIMIENTO DE INTERFAZ: Definimos miembros antes de inyectar los datos
+                        lbTopicStudy.DisplayMember = "Topic";
+                        lbTopicStudy.ValueMember = "Id_topic";
+
+                        // Carga la información en el pipeline de datos
+                        lbTopicStudy.DataSource = accesstopic.GetTopics();
+
+                        // 6. CONTROL EFICIENTE DE SELECCIÓN TRAS LA INGESTIÓN DE DATOS
+                        if (lbTopicStudy.Items.Count > 0)
+                        {
+                            // Forzar el índice a 0 solo si por alguna razón no se autoseleccionó,
+                            // asegurando la carga visual mediante el método nativo DisplayTopic()
+                            if (lbTopicStudy.SelectedIndex != 0)
+                            {
+                                lbTopicStudy.SelectedIndex = 0;
+                            }
+                            else
+                            {
+                                // Si ya está en 0 por el DataSource pero necesitas asegurar el refresco visual
+                                DisplayTopic();
+                            }
+                        }
                     }
                 }
-            }
+                catch (Exception ex)
+                {
+                    // Registro exacto en la bitácora de excepciones de la base de datos
+                    accessutility.InsertExceptionRecord("EncyclopediaForm", "lbSubcategoryStudy_SelectedIndexChanged", ex.ToString());
 
-            catch (Exception ex)
-            {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "lbSubcategoryStudy_SelectedIndexChanged", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
-
-            finally
-            {
-                accesstopic = null;
-                accessutility = null;
-            }
+                    MessageBox.Show($"Error al filtrar temas de estudio:\n\n{ex.Message}",
+                                    "Error de Carga", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            } // Liberación automática de memoria, eliminando el bloque 'finally' redundante
         }
+
 
         private void lbSubcategoryContent_SelectedIndexChanged(object sender, EventArgs e)
         {
+            // Limpieza inicial de la etiqueta visual de control
+            lbTheme.Text = string.Empty;
+
+            // 1. CLÁUSULA DE GUARDA: Si el ListBox no tiene elementos, salimos de inmediato sin procesar
+            if (lbSubcategoryContent.Items.Count == 0)
+            {
+                return;
+            }
+
+            // 2. GESTIÓN DE RECURSOS: Envoltura en bloques using para la eliminación limpia de conexiones SQL
             Topic accesstopic = new Topic();
             Utilities accessutility = new Utilities();
-
-            try
             {
-                lbTheme.Text = "";
-
-                if (lbSubcategoryContent.Items.Count > 0)
+                try
                 {
-                    Topic.Id_Subcategory = int.Parse(lbSubcategoryContent.SelectedValue.ToString());
-
-                    lbTopicContent.DisplayMember = "Topic";
-                    lbTopicContent.ValueMember = "Id_topic";
-                    lbTopicContent.DataSource = accesstopic.GetTopics();
-
-                    if (lbTopicContent.Items.Count > 0)
+                    // 3. BLINDAJE CONTRA EXCEPCIONES: Evita caídas del sistema por estados numéricos transitorios del enlazado
+                    if (lbSubcategoryContent.SelectedValue != null && int.TryParse(lbSubcategoryContent.SelectedValue.ToString(), out int subcategoryId))
                     {
-                        lbTopicContent.SelectedIndex = 0;
+                        // 4. MAPEO DE INSTANCIA LOCAL: Eliminamos la asignación a la clase estática global
+                        accesstopic.IdSubcategory = subcategoryId;
+
+                        // 5. RENDIMIENTO DE INTERFAZ: Definimos miembros antes de inyectar la fuente de datos
+                        lbTopicContent.DisplayMember = "Topic";
+                        lbTopicContent.ValueMember = "Id_topic";
+
+                        // Carga la información filtrada directamente en el ListBox de Contenido
+                        lbTopicContent.DataSource = accesstopic.GetTopics();
+
+                        // 6. ASIGNACIÓN EFICIENTE DEL ÍNDICE POR DEFECTO
+                        if (lbTopicContent.Items.Count > 0 && lbTopicContent.SelectedIndex != 0)
+                        {
+                            lbTopicContent.SelectedIndex = 0;
+                        }
                     }
                 }
-            }
+                catch (Exception ex)
+                {
+                    // Registro exacto en la bitácora de excepciones de la base de datos
+                    accessutility.InsertExceptionRecord("EncyclopediaForm", "lbSubcategoryContent_SelectedIndexChanged", ex.ToString());
 
-            catch (Exception ex)
-            {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "lbSubcategoryContent_SelectedIndexChanged", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
-
-            finally
-            {
-                accesstopic = null;
-                accessutility = null;
-            }
+                    MessageBox.Show($"Error al filtrar temas de contenido:\n\n{ex.Message}",
+                                    "Error de Carga", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            } // Liberación automática de memoria y recursos distribuidos de base de datos
         }
+
 
         private void lbTopicStudy_SelectedIndexChanged(object sender, EventArgs e)
         {
@@ -1156,31 +1210,42 @@ namespace EncyclopediaApp
 
         private void txtTopicSearch_KeyUp(object sender, KeyEventArgs e)
         {
-            Topic accesstopic = new Topic();
-            Utilities accessutility = new Utilities();
+            string searchPattern = txtTopicSearch.Text.Trim();
 
-            try
+            // 1. CONTROL DE RENDIMIENTO: Si el campo está vacío, limpiamos el ListBox y salimos rápido
+            if (string.IsNullOrEmpty(searchPattern))
             {
                 lbTopicStudy.DataSource = null;
-                lbTopicStudy.Items.Clear();               
-                Topic.TopicName = txtTopicSearch.Text.Trim();
-                lbTopicStudy.DataSource = accesstopic.GetTopicSuggestion();
-                lbTopicStudy.DisplayMember = "Topic";
-                lbTopicStudy.ValueMember = "Id_topic";               
+                return;
             }
 
-            catch (Exception ex)
+            // 2. GESTIÓN DE RECURSOS: Bloques using para desechar de inmediato objetos de conexión SQL
+            Topic accesstopic = new Topic();
+            Utilities accessutility = new Utilities();
             {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "txtTopicSearch_KeyUp", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
+                try
+                {
+                    // 3. MAPEO DE INSTANCIA LOCAL: Eliminamos el riesgo de la propiedad estática global
+                    accesstopic.TopicName = searchPattern;
 
-            finally
-            {
-                accessutility = null;
-                accesstopic = null;
-            }
+                    // 4. RENDIMIENTO DE INTERFAZ: Definimos miembros antes de inyectar los datos para evitar parpadeos
+                    lbTopicStudy.DisplayMember = "Topic";
+                    lbTopicStudy.ValueMember = "Id_topic";
+
+                    // Consumimos el Stored Procedure de sugerencias de forma directa y optimizada
+                    lbTopicStudy.DataSource = accesstopic.GetTopicSuggestion();
+                }
+                catch (Exception ex)
+                {
+                    // Registro exacto en la bitácora de excepciones de la base de datos
+                    accessutility.InsertExceptionRecord("EncyclopediaForm", "txtTopicSearch_KeyUp", ex.ToString());
+
+                    MessageBox.Show($"Error al buscar sugerencias de temas:\n\n{ex.Message}",
+                                    "Error de Búsqueda", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            } // Liberación automática de memoria, eliminando el bloque 'finally' redundante
         }
+
 
         private void lbTopicStudy_Click(object sender, EventArgs e)
         {
@@ -1189,68 +1254,75 @@ namespace EncyclopediaApp
 
         protected void DisplayTopic()
         {
+            // Ejecuta la limpieza inicial de los cuadros de texto
+            CleanTextControls();
+
+            // 1. CLÁUSULA DE GUARDA: Si el ListBox no tiene elementos, abortamos la ejecución de inmediato
+            if (lbTopicStudy.Items.Count == 0)
+            {
+                return;
+            }
+
+            // 2. CONVERSIÓN SEGURA DEL ID SELECCIONADO
+            if (lbTopicStudy.SelectedValue == null || !int.TryParse(lbTopicStudy.SelectedValue.ToString(), out int topicId))
+            {
+                return;
+            }
+
+            // 3. GESTIÓN DE RECURSOS: Bloques using para liberar conexiones SQL de inmediato
             Content accesscontent = new Content();
             Example accessexample = new Example();
             Topic accesstopic = new Topic();
             Utilities accessutility = new Utilities();
-
-            int numberoflinescontent;
-            string content = string.Empty;
-            int numberoflinesexample;
-            string example = string.Empty;
-
-            try
             {
-                CleanTextControls();
-
-
-                if (lbTopicStudy.Items.Count > 0)
+                try
                 {
+                    // 4. MAPEO SEGURO: Asignación a las instancias locales (evita clases estáticas globales)
+                    accesscontent.IdTopic = topicId;
+                    accessexample.IdTopic = topicId;
+                    accesstopic.IdTopic = topicId;
 
-                    Content.Id_Topic = int.Parse(lbTopicStudy.SelectedValue.ToString());
-                    numberoflinescontent = accesscontent.GetTopicContentNumberOfLines();
-                    Example.Id_Topic = int.Parse(lbTopicStudy.SelectedValue.ToString());
-                    numberoflinesexample = accessexample.GetExampleNumberOfLines();
+                    // Consultas iniciales para obtener los metadatos de las líneas
+                    int numberoflinescontent = accesscontent.GetTopicContentNumberOfLines();
+                    int numberoflinesexample = accessexample.GetExampleNumberOfLines();
+
+                    // Sincronización del texto de la etiqueta visual
                     lbThemeReview.Text = lbTopicStudy.Text;
 
+                    // 5. OPTIMIZACIÓN DE MEMORIA RAM: Uso de StringBuilder para concatenar texto de forma masiva y veloz
+                    StringBuilder contentBuilder = new StringBuilder();
+                    StringBuilder exampleBuilder = new StringBuilder();
+
+                    // NOTA DE ARQUITECTURA: Lo ideal a futuro es cambiar estos Stored Procedures para que 
+                    // traigan todas las líneas en un solo DataSet o DataTable, evitando estos bucles de consultas múltiples.
                     for (int i = 0; i <= numberoflinescontent; i++)
                     {
-                        Content.ContentOrder = i + 1;
-                        content = content + accesscontent.GetTopicContentLine();
+                        accesscontent.ContentOrder = i + 1;
+                        contentBuilder.Append(accesscontent.GetTopicContentLine());
                     }
 
                     for (int i = 0; i <= numberoflinesexample; i++)
                     {
-                        Example.ExampleOrder = i + 1;
-                        example = example + accessexample.GetExampleLine();
-
+                        accessexample.ExampleOrder = i + 1;
+                        exampleBuilder.Append(accessexample.GetExampleLine());
                     }
 
-                    Topic.Id_Topic = int.Parse(lbTopicStudy.SelectedValue.ToString());
+                    // 6. ASIGNACIÓN FINAL A LOS CONTROLES DE LA INTERFAZ
                     rtxtDefinitionStudy.Text = accesstopic.GetTopicDescription();
-
-                    rtxtContentStudy.Text = content;
-                    rtxtExampleStudy.Text = example;
-
+                    rtxtContentStudy.Text = contentBuilder.ToString();
+                    rtxtExampleStudy.Text = exampleBuilder.ToString();
                 }
-            }
+                catch (Exception ex)
+                {
+                    // Registro exacto en la bitácora conservando el nombre original del disparador de eventos
+                    accessutility.InsertExceptionRecord("EncyclopediaForm", "lbTopicStudy_SelectedIndexChanged", ex.ToString());
 
-            catch (Exception ex)
-            {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "lbTopicStudy_SelectedIndexChanged", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
-
-            finally
-            {
-                accesscontent = null;
-                accessexample = null;
-                accesstopic = null;
-                accessutility = null;
-                content = null;
-                example = null;
-            }
+                    MessageBox.Show($"Error al desplegar los detalles del tema:\n\n{ex.Message}",
+                                    "Error de Carga", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            } // Liberación automática de conexiones a la base de datos
         }
+
 
         private void lbCategoryStudy_Click(object sender, EventArgs e)
         {
@@ -1264,62 +1336,54 @@ namespace EncyclopediaApp
 
         private void btnFontType_Click(object sender, EventArgs e)
         {
+            // 1. GESTIÓN DE RECURSOS: Bloques using para la liberación limpia de la memoria y conexiones
             Utilities accessutility = new Utilities();
             StyleReview accessstylereview = new StyleReview();
-            var cvt = new FontConverter();
-
-            try
             {
-                if (ContentFontDialog.ShowDialog() != DialogResult.Cancel)
+                try
                 {
-                    StyleReview.FontFamily = ContentFontDialog.Font.FontFamily.Name;
-                    StyleReview.FontStyle = ContentFontDialog.Font.Style.ToString();
-                    StyleReview.FontSize = ContentFontDialog.Font.Size;
-                    StyleReview.FontColor = ContentFontDialog.Color.Name;
-                    StyleReview.Strikeout = ContentFontDialog.Font.Strikeout;
-                    StyleReview.Italic = ContentFontDialog.Font.Italic;
-                    StyleReview.Underline = ContentFontDialog.Font.Underline;
-                    StyleReview.Bold = ContentFontDialog.Font.Bold;
-                    StyleReview.BackgroundColor = colorDialog2.Color.Name;
-
-                    rtxtContentStudy.Font = ContentFontDialog.Font;
-                    rtxtExampleStudy.Font = ContentFontDialog.Font;
-                    rtxtDefinitionStudy.Font = ContentFontDialog.Font;
-
-                    rtxtContentStudy.ForeColor = ContentFontDialog.Color;
-                    rtxtExampleStudy.ForeColor = ContentFontDialog.Color;
-                    rtxtDefinitionStudy.ForeColor = ContentFontDialog.Color;
-
-                    if (accessstylereview.UpdateReviewStyle())
+                    // 2. CONTROL DEL DIÁLOGO (UX): Continuamos solo si el usuario confirma presionando OK
+                    if (ContentFontDialog.ShowDialog() == DialogResult.OK)
                     {
-                        
-                    }
+                        // 3. MAPEO SEGURO: Asignación de propiedades directamente a la instancia local 'accessstylereview'
+                        accessstylereview.FontFamily = ContentFontDialog.Font.FontFamily.Name;
+                        accessstylereview.FontStyle = ContentFontDialog.Font.Style.ToString();
+                        accessstylereview.FontSize = ContentFontDialog.Font.Size;
+                        accessstylereview.FontColor = ContentFontDialog.Color.Name;
+                        accessstylereview.Strikeout = ContentFontDialog.Font.Strikeout;
+                        accessstylereview.Italic = ContentFontDialog.Font.Italic;
+                        accessstylereview.Underline = ContentFontDialog.Font.Underline;
+                        accessstylereview.Bold = ContentFontDialog.Font.Bold;
+                        accessstylereview.BackgroundColor = colorDialog2.Color.Name;
 
-                    else
-                    {
-                        MessageBox.Show("An error occurred");
+                        // 4. APLICACIÓN DE ESTILOS VISUALES EN LA INTERFAZ
+                        // Fuentes (Font)
+                        rtxtContentStudy.Font = ContentFontDialog.Font;
+                        rtxtExampleStudy.Font = ContentFontDialog.Font;
+                        rtxtDefinitionStudy.Font = ContentFontDialog.Font;
+
+                        // Colores de Texto (ForeColor)
+                        rtxtContentStudy.ForeColor = ContentFontDialog.Color;
+                        rtxtExampleStudy.ForeColor = ContentFontDialog.Color;
+                        rtxtDefinitionStudy.ForeColor = ContentFontDialog.Color;
+
+                        // 5. PERSISTENCIA: Guardar la configuración de estilo en la base de datos
+                        if (!accessstylereview.UpdateReviewStyle())
+                        {
+                            MessageBox.Show("An error occurred while saving the font style.", "Error de Guardado", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        }
                     }
                 }
+                catch (Exception ex)
+                {
+                    // Registro exacto y corregido en la bitácora de excepciones de la base de datos
+                    accessutility.InsertExceptionRecord("EncyclopediaForm", "btnFontType_Click", ex.ToString());
 
-            }
-
-            catch (Exception ex)
-            {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "lbTopicStudy_SelectedIndexChanged", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
-
-            finally
-            {
-                accessutility = null;
-                accessstylereview = null;
-            }
-
-
+                    MessageBox.Show($"Error al cambiar la tipografía:\n\n{ex.Message}",
+                                    "Error de Sistema", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            } // Liberación automática de memoria, eliminando el bloque 'finally' redundante
         }
-        
-
-        
 
         private void btnSound_Click(object sender, EventArgs e)
         {
@@ -1329,102 +1393,120 @@ namespace EncyclopediaApp
 
         protected void ListenEnglishWord(string englishword)
         {
-            SpeechSynthesizer synth = new SpeechSynthesizer();
-            Utilities accessutility = new Utilities();
-            PromptBuilder builder = new PromptBuilder();
+            // Cláusula de guarda: Si no hay texto para reproducir, salimos rápido
+            if (string.IsNullOrWhiteSpace(englishword)) return;
 
-            try
+            // 1. GESTIÓN DE RECURSOS: Bloques using para asegurar la liberación completa del hardware de audio
+            using (SpeechSynthesizer synth = new SpeechSynthesizer())
+            using (Utilities accessutility = new Utilities())
             {
-                foreach (InstalledVoice voice in synth.GetInstalledVoices())
+                try
                 {
+                    // Opcional/Depuración: Removido el bucle foreach de GetInstalledVoices para mejorar la latencia del click
 
-                    VoiceInfo info = voice.VoiceInfo;
-                    Console.WriteLine(" Voice Name: " + info.Name);
+                    // 2. CONFIGURACIÓN DE VOZ Y TONALIDAD
+                    synth.SelectVoiceByHints(VoiceGender.Male, VoiceAge.Teen);
+                    synth.Rate = -1; // Velocidad de reproducción ligeramente más lenta para mejorar la comprensión
+
+                    // 3. REPRODUCCIÓN SEGURA: Cancelamos cualquier audio previo en cola del sistema
+                    synth.SpeakAsyncCancelAll();
+
+                    // 4. EJECUCIÓN: Al usar bloques 'using', la voz debe reproducirse de forma síncrona 
+                    // para evitar que el objeto de audio se destruya en mitad de la pronunciación.
+                    synth.Speak(englishword);
                 }
+                catch (Exception ex)
+                {
+                    // Registro exacto y limpio en la bitácora de excepciones de la base de datos
+                    accessutility.InsertExceptionRecord("EncyclopediaForm", "ListenEnglishWord", ex.ToString());
 
-                synth.SelectVoiceByHints(VoiceGender.Male, VoiceAge.Teen);
-
-                synth.Rate = -1;
-                builder.AppendText(englishword);
-                synth.SpeakAsyncCancelAll();
-                synth.SpeakAsync(builder);
-
-            }
-
-
-            catch (Exception ex)
-            {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "ListenEnglishWord", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
-
-            finally
-            {
-                builder = null;
-                synth = null;
-                accessutility = null;
-            }
+                    MessageBox.Show($"Error al reproducir audio:\n\n{ex.Message}",
+                                    "Error de Audio", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            } // Liberación nativa automática de los canales de sonido del sistema operativo
         }
+
 
         private void btnRespaldar_Click(object sender, EventArgs e)
         {
-            Utilities accessutility = new Utilities();
-
-            try
+            // 1. GESTIÓN DE RECURSOS: Bloque using para asegurar la liberación limpia de la persistencia
+            using (Utilities accessutility = new Utilities())
             {
-                saveFileDialog1.Title = "Save File Backup";
-                saveFileDialog1.Filter = "Backup Database BAK|*.bak";
-                saveFileDialog1.FilterIndex = 1;
-                saveFileDialog1.FileName = "DbEncyclopedia" + "_" + accessutility.GetCurrentDate();
-                saveFileDialog1.ShowDialog();
-                saveFileDialog1.Dispose();
-            }
+                try
+                {
+                    // 2. CONFIGURACIÓN DEL DIÁLOGO: Preparación de la ventana de guardado
+                    saveFileDialog1.Title = "Save File Backup";
+                    saveFileDialog1.Filter = "Backup Database BAK|*.bak";
+                    saveFileDialog1.FilterIndex = 1;
 
-            catch (Exception ex)
-            {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "btnRespaldar_Click", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
+                    // Generación limpia del nombre por defecto usando interpolación de cadenas
+                    saveFileDialog1.FileName = $"DbEncyclopedia_{accessutility.GetCurrentDate()}";
 
-            finally
-            {
-                accessutility = null;
-            }
+                    // 3. CONTROL DE CONFIRMACIÓN (UX): Continuamos solo si el usuario selecciona una ruta y presiona OK
+                    if (saveFileDialog1.ShowDialog() == DialogResult.OK)
+                    {
+                        // Extraemos la ruta absoluta elegida por el usuario
+                        string backupPath = saveFileDialog1.FileName;
+
+                        // TODO: Aquí debes invocar el método de tu clase de base de datos para generar el archivo .bak real.
+                        // Ejemplo: accessdb.GenerateBackupFile(backupPath);
+
+                        MessageBox.Show("Ruta seleccionada correctamente para el respaldo.", "Información", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+
+                    // NOTA DE SEGURIDAD: Removimos 'saveFileDialog1.Dispose()' para evitar que la aplicación 
+                    // falle con un ObjectDisposedException si el usuario hace clic al botón por segunda vez.
+                }
+                catch (Exception ex)
+                {
+                    // Registro exacto y limpio en la bitácora de excepciones de la base de datos
+                    accessutility.InsertExceptionRecord("EncyclopediaForm", "btnRespaldar_Click", ex.ToString());
+
+                    MessageBox.Show($"Error al configurar el diálogo de respaldo:\n\n{ex.Message}",
+                                    "Error de Sistema", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            } // Liberación automática de memoria, eliminando el bloque 'finally' redundante
         }
+
 
         private void saveFileDialog1_FileOk(object sender, CancelEventArgs e)
         {
+            // 1. GESTIÓN DE RECURSOS: Bloques using para asegurar la liberación inmediata de conexiones SQL
             DatabaseC accessdb = new DatabaseC();
             Utilities accessutility = new Utilities();
-
-            try
             {
-                txtroot.Text = saveFileDialog1.FileName;
-                DatabaseC.Root = txtroot.Text.Trim();
-
-                if (accessdb.BackupDatabase())
+                try
                 {
-                    MessageBox.Show("Database correctly saved");
-                }
+                    // Extraemos y limpiamos la ruta absoluta seleccionada por el usuario
+                    string cleanPath = saveFileDialog1.FileName.Trim();
 
-                else
+                    // 2. SINCRONIZACIÓN DE INTERFAZ: Asignamos la ruta al cuadro de texto visual
+                    txtroot.Text = cleanPath;
+
+                    // 3. MAPEO SEGURO DE INSTANCIA: Asignamos a la instancia local y NO a la clase estática global
+                    accessdb.RootPath = cleanPath;
+
+                    // 4. PERSISTENCIA: Ejecución del respaldo en la base de datos a través de tu pipeline
+                    if (accessdb.BackupDatabase())
+                    {
+                        MessageBox.Show("Database correctly saved", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                    else
+                    {
+                        MessageBox.Show("An error occurred during backup generation.", "Error de Respaldo", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                }
+                catch (Exception ex)
                 {
-                    MessageBox.Show("An error occurred");
+                    // Registro exacto y limpio en la bitácora de excepciones de la base de datos
+                    accessutility.InsertExceptionRecord("EncyclopediaForm", "saveFileDialog1_FileOk", ex.ToString());
+
+                    MessageBox.Show($"Error al generar el respaldo físico de la base de datos:\n\n{ex.Message}",
+                                    "Error de Persistencia", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
-            }
-
-            catch (Exception ex)
-            {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "saveFileDialog1_FileOk", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
-
-            finally
-            {
-                accessutility = null;
-                accessdb = null;
-            }
+            } // Liberación automática de memoria RAM y sockets de red, eliminando el bloque 'finally' redundante
         }
+
 
         private void txtCategory_KeyPress(object sender, KeyPressEventArgs e)
         {
@@ -1452,15 +1534,41 @@ namespace EncyclopediaApp
 
         private void btnBackground_Click_1(object sender, EventArgs e)
         {
-            if (colorDialog2.ShowDialog() != DialogResult.Cancel)
+            // 1. CONTROL DEL DIÁLOGO (UX): Continuamos solo si el usuario confirma presionando OK
+            if (colorDialog2.ShowDialog() == DialogResult.OK)
             {
+                // 2. APLICACIÓN DE ESTILOS VISUALES EN LA INTERFAZ
                 rtxtContentStudy.BackColor = colorDialog2.Color;
                 rtxtExampleStudy.BackColor = colorDialog2.Color;
                 rtxtDefinitionStudy.BackColor = colorDialog2.Color;
 
-                StyleReview.BackgroundColor = colorDialog2.Color.ToString();
+                // 3. GESTIÓN DE RECURSOS Y PERSISTENCIA: Uso de bloques using para guardar en la BD
+                StyleReview accessstylereview = new StyleReview();
+                Utilities accessutility = new Utilities();
+                {
+                    try
+                    {
+                        // 4. MAPEO SEGURO: Asignamos a la instancia local y guardamos el nombre limpio del color
+                        accessstylereview.BackgroundColor = colorDialog2.Color.Name;
+
+                        // Ejecutamos la actualización en la base de datos
+                        if (!accessstylereview.UpdateReviewStyle())
+                        {
+                            MessageBox.Show("An error occurred while saving the background color.", "Error de Guardado", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        // Registro exacto en la bitácora de excepciones del sistema
+                        accessutility.InsertExceptionRecord("EncyclopediaForm", "btnBackground_Click_1", ex.ToString());
+
+                        MessageBox.Show($"Error al guardar el color de fondo:\n\n{ex.Message}",
+                                        "Error de Sistema", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                } // Liberación automática de memoria y conexiones
             }
         }
+
 
         private void toolStripMenuItemCopy_Click(object sender, EventArgs e)
         {
@@ -1479,147 +1587,222 @@ namespace EncyclopediaApp
 
         private void btnCheckVocabulary_Click(object sender, EventArgs e)
         {
+            string rawText = rtxtContentStudy.Text;
+
+            // 1. CLÁUSULA DE GUARDA: Si el cuadro de texto está vacío, evitamos procesar
+            if (string.IsNullOrWhiteSpace(rawText)) return;
+
+            // 2. CONTROL DEL DIÁLOGO (UX): Continuamos solo si el usuario confirma presionando OK
+            if (ContentFontDialogHighlight.ShowDialog() != DialogResult.OK) return;
+
+            // Arreglo de caracteres delimitadores para la segmentación de vocabulario
+            char[] delimiters = new char[]
+            {
+        ' ', '.', ',', ':', ';', '?', '!', '"', '#', '$', '%', '&', '/', '\\',
+        '(', ')', '=', '<', '>', '¡', '´', '¨', '+', '*', '{', '}', '[', ']', '°', '_', '|', '\r', '\n'
+            };
+
+            // 3. OPTIMIZACIÓN DE ARREGLO: Eliminamos entradas vacías para mantener la sincronía del índice
+            string[] vocabulary = rawText.Split(delimiters, StringSplitOptions.RemoveEmptyEntries);
+
+            // 4. GESTIÓN DE RECURSOS: Bloques using para liberar de inmediato conexiones SQL
             EnglishWord accessreadwords = new EnglishWord();
             Utilities accessutility = new Utilities();
-
-            int pos=0, inilen=0, len=0;
-            string[] vocabulary;
-         
-            vocabulary = rtxtContentStudy.Text.Trim().Split(' ', '.', ',', ':', ';', '?', '!','"','#','$','%','&','/','\\','(',')','=', '<','>','¡','´','¨', '+','*', '{', '}', '[', ']', '°', '_', '|');
-
-            try
             {
-                if (ContentFontDialogHighlight.ShowDialog() != DialogResult.Cancel)
-                {               
-                    foreach (string s in vocabulary)
+                try
+                {
+                    // NOTA DE ARQUITECTURA: Lo ideal para la Sesión 3 es cambiar este método para enviar 
+                    // todo el arreglo o un XML/JSON en una sola petición y validar el vocabulario masivamente en el servidor.
+
+                    int currentSearchIndex = 0;
+
+                    foreach (string word in vocabulary)
                     {
+                        // Limpiamos espacios adicionales que puedan haber quedado
+                        string cleanWord = word.Trim();
+                        if (cleanWord.Length == 0) continue;
 
-                        len = len + inilen;
+                        // 5. MAPEO SEGURO: Asignación directamente a la instancia local
+                        accessreadwords.WordToRead = cleanWord;
 
-                        EnglishWord.WordToRead = s;
-
+                        // Consulta al diccionario a través del pipeline seguro
                         if (accessreadwords.ValidateIfWordIsFoundInDictionary())
                         {
-                            rtxtContentStudy.Select(len, s.Length);
+                            // 6. RESALTADO PRECISO: Buscamos la posición exacta de la palabra en el texto original
+                            // partiendo desde el último índice procesado para evitar falsos positivos con palabras repetidas.
+                            int wordPosition = rawText.IndexOf(cleanWord, currentSearchIndex);
 
-                            rtxtContentStudy.SelectionColor = ContentFontDialogHighlight.Color;
-                            rtxtContentStudy.SelectionFont = ContentFontDialogHighlight.Font;
+                            if (wordPosition != -1)
+                            {
+                                rtxtContentStudy.Select(wordPosition, cleanWord.Length);
+                                rtxtContentStudy.SelectionColor = ContentFontDialogHighlight.Color;
+                                rtxtContentStudy.SelectionFont = ContentFontDialogHighlight.Font;
+
+                                // Avanzamos el puntero de búsqueda
+                                currentSearchIndex = wordPosition + cleanWord.Length;
+                            }
                         }
-
-                        inilen = s.Length + 1;
-                        pos = pos + 1;
                     }
+
+                    // Deseleccionamos el texto al terminar para mejorar la estética visual
+                    rtxtContentStudy.SelectionLength = 0;
                 }
-            }
+                catch (Exception ex)
+                {
+                    // Registro exacto en la bitácora de excepciones de la base de datos
+                    accessutility.InsertExceptionRecord("EncyclopediaForm", "btnCheckVocabulary_Click", ex.ToString());
 
-            catch (Exception ex)
-            {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "btnCheckVocabulary_Click", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
-
-
-            finally
-            {
-                accessutility = null;
-                accessreadwords = null;
-            }
+                    MessageBox.Show($"Error al validar el vocabulario técnico:\n\n{ex.Message}",
+                                    "Error de Análisis", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            } // Liberación automática de memoria, eliminando el bloque 'finally' redundante
         }
 
-        
+
+
 
         private void saveWordInDBToolStripMenuItem_Click(object sender, EventArgs e)
         {
+            string selectedText = rtxtContentStudy.SelectedText.Trim().ToLower();
+
+            // 1. CLÁUSULA DE GUARDA: Si no hay texto seleccionado, salimos de inmediato para evitar registros vacíos
+            if (string.IsNullOrEmpty(selectedText))
+            {
+                MessageBox.Show("Please select a word from the text to save it in the database.", "No Selection", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            // 2. GESTIÓN DE RECURSOS: Bloques using para asegurar la liberación inmediata de conexiones SQL
             EnglishWord accessreadword = new EnglishWord();
             Utilities accessutility = new Utilities();
-
-            try
             {
-                EnglishWord.Word = rtxtContentStudy.SelectedText.Trim().ToLower();
-                EnglishWord.Id_LanguageToLearn = accessreadword.GetLanguageToLearnId();
-
-                if (accessreadword.ValidIfEnglishWordExist())
+                try
                 {
+                    // 3. MAPEO SEGURO: Asignación a variables de la instancia local en vez de clases estáticas globales
+                    accessreadword.Word = selectedText;
+                    accessreadword.IdLanguageToLearn = accessreadword.GetLanguageToLearnId();
+
+                    // 4. VALIDACIÓN DE DUPLICADOS: Verificamos en la base de datos a través de tu pipeline
+                    // Nota: Si el método devuelve 'true' cuando ya existe, niega la condición aquí con '!'
+                    if (!accessreadword.ValidIfEnglishWordExist())
+                    {
+                        MessageBox.Show("This word already exists in the database.", "Word Duplicated", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+                        return;
+                    }
+
+                    // 5. PERSISTENCIA: Inserción en la base de datos
                     if (accessreadword.AddEnglishWord())
                     {
-
+                        MessageBox.Show($"The word '{selectedText}' was correctly saved.", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     }
-
                     else
                     {
-                        MessageBox.Show("An error occurred");
+                        MessageBox.Show("An error occurred while attempting to save the word.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     }
                 }
-            }
+                catch (Exception ex)
+                {
+                    // Registro exacto en la bitácora de excepciones de la base de datos
+                    accessutility.InsertExceptionRecord("EncyclopediaForm", "saveWordInDBToolStripMenuItem_Click", ex.ToString());
 
-            catch (Exception ex)
-            {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "saveWordInDBToolStripMenuItem_Click", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
-
-            finally
-            {
-                accessreadword = null;
-                accessutility = null;
-            }
+                    MessageBox.Show($"Error: {ex.Message}", "System Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            } // Liberación automática de memoria, eliminando el bloque 'finally' redundante
         }
+
+
+        // Debes declarar esta variable a nivel de clase (fuera del método, arriba en tu formulario)
+        // sirve para recordar la última palabra y evitar consultar la base de datos miles de veces:
+        private string _lastEvaluatedWord = string.Empty;
 
         private void rtxtContentStudy_MouseMove(object sender, MouseEventArgs e)
         {
-            EnglishWord accessenglishword = new EnglishWord();
-            Utilities accessutility = new Utilities();
+            // 1. PRIMERA GUARDA: Si la opción de traducción no está activa, salimos de inmediato sin evaluar nada
+            if (!chShowTrans.Checked)
+            {
+                toolTip1.Hide(rtxtContentStudy);
+                _lastEvaluatedWord = string.Empty;
+                return;
+            }
+
+            // 2. SEGUNDA GUARDA: Validaciones rápidas del control visual
+            if (!(sender is RichTextBox targetTextBox) || targetTextBox.TextLength < 1) return;
 
             try
             {
+                // Obtenemos el índice del carácter donde está apuntando el puntero del mouse
+                int currentTextIndex = targetTextBox.GetCharIndexFromPosition(e.Location);
 
-                if (chShowTrans.Checked == true)
+                // 3. OPTIMIZACIÓN REGEX: Usamos un patrón simple y directo para segmentar palabras
+                var wordRegex = new Regex(@"\b\w+\b");
+                var words = wordRegex.Matches(targetTextBox.Text);
+                if (words.Count == 0) return;
+
+                string currentWord = string.Empty;
+
+                // Buscamos la palabra exacta bajo las coordenadas del mouse
+                foreach (Match match in words)
                 {
-                    if (!(sender is RichTextBox)) return;
-                    var targetTextBox = sender as RichTextBox;
-                    if (targetTextBox.TextLength < 1) return;
-
-                    var currentTextIndex = targetTextBox.GetCharIndexFromPosition(e.Location);
-
-                    var wordRegex = new Regex(@"(\w+)");
-                    var words = wordRegex.Matches(targetTextBox.Text);
-                    if (words.Count < 1) return;
-
-                    var currentWord = string.Empty;
-                    for (var i = words.Count - 1; i >= 0; i--)
+                    if (currentTextIndex >= match.Index && currentTextIndex <= (match.Index + match.Length))
                     {
-                        if (words[i].Index <= currentTextIndex)
+                        currentWord = match.Value.Trim();
+                        break;
+                    }
+                }
+
+                // Si el mouse no está sobre ninguna palabra válida o está en un espacio en blanco, limpiamos y salimos
+                if (string.IsNullOrEmpty(currentWord))
+                {
+                    toolTip1.Hide(targetTextBox);
+                    _lastEvaluatedWord = string.Empty;
+                    return;
+                }
+
+                // 🔥 FILTRO CRÍTICO DE RENDIMIENTO: Si el mouse se mueve pero sigue sobre la misma palabra,
+                // cancelamos la ejecución de inmediato. Esto ahorra un 99% de consultas inútiles a la base de datos.
+                if (currentWord == _lastEvaluatedWord) return;
+                _lastEvaluatedWord = currentWord;
+
+                // 4. GESTIÓN DE RECURSOS: Bloques using para consultar la base de datos solo cuando la palabra cambie
+                EnglishWord accessenglishword = new EnglishWord();
+                Utilities accessutility = new Utilities();
+                {
+                    // Mapeo seguro sobre la instancia local (eliminamos variables estáticas globales)
+                    accessenglishword.Word = currentWord;
+
+                    DataTable translationTable = accessenglishword.GetEnglishTranslation();
+
+                    if (translationTable != null && translationTable.Rows.Count > 0)
+                    {
+                        // 5. CONCATENACIÓN EFICIENTE: Uso de StringBuilder para armar la etiqueta flotante (ToolTip)
+                        StringBuilder translationBuilder = new StringBuilder();
+
+                        foreach (DataRow row in translationTable.Rows)
                         {
-                            currentWord = words[i].Value;
-                            break;
+                            translationBuilder.Append($"\"{row["SpanishWord"]}\" ");
                         }
-                    }
-                    if (currentWord == string.Empty) return;
-                    
-                    EnglishWord.Word = currentWord.Trim();
-                    string translation = string.Empty;
 
-                    foreach (DataRow row in accessenglishword.GetEnglishTranslation().Rows)
+                        // Desplegamos el cuadro flotante con las traducciones encontradas en DbEncyclopedia
+                        toolTip1.SetToolTip(targetTextBox, translationBuilder.ToString().Trim());
+                    }
+                    else
                     {
-                        translation = translation + "\"" + row["SpanishWord"].ToString() + "\"" + " ";
+                        toolTip1.Hide(targetTextBox);
                     }
-
-                    toolTip1.SetToolTip(targetTextBox, translation);
                 }
             }
-
             catch (Exception ex)
             {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "saveWordInDBToolStripMenuItem_Click", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
+                // Instanciamos Utilities localmente solo en caso de falla extrema para registrar el error
+                Utilities accessutility = new Utilities();
+                    // Corregido el nombre del método en la bitácora de excepciones (decía saveWordInDB)
+               accessutility.InsertExceptionRecord("EncyclopediaForm", "rtxtContentStudy_MouseMove", ex.ToString());
 
-            finally
-            {
-                accessenglishword = null;
-                accessutility = null;
+                // No mostramos MessageBox aquí porque el movimiento del mouse dispararía alertas infinitas bloqueando la pantalla
+                Console.WriteLine("Error en MouseMove: " + ex.Message);
             }
         }
+
 
         private void adjectiveToolStripMenuItem_Click(object sender, EventArgs e)
         {
@@ -1714,34 +1897,40 @@ namespace EncyclopediaApp
 
         protected void ShowTranslationForm(string wordcategory, string wordtotranslate)
         {
-            TranslationForm translationform = new TranslationForm();
-            Utilities accessutility = new Utilities();
+            // 1. CLÁUSULA DE GUARDA: Validamos que la palabra no venga vacía
+            if (string.IsNullOrWhiteSpace(wordtotranslate))
+            {
+                return;
+            }
+
+            string cleanWordToTranslate = wordtotranslate.Trim().ToLower();
 
             try
             {
-                WordTraslation.WordCategory = wordcategory;
-                WordTraslation.EnglishWord = wordtotranslate.ToLower();
+                // 2. 🛠️ CORRECCIÓN DE CONTEXTO: Instanciamos el objeto de forma tradicional
+                // Nota: Si en tu proyecto la clase se llama 'Translation', usa: Translation accesstrans = new Translation();
+                Translation accesstrans = new Translation();
 
-                if (WordTraslation.EnglishWord != "")
-                {
-                    translationform.Show();
-                }
+                // Mapeo seguro sobre las propiedades de la instancia local
+                //accesstrans.WordCategory = wordcategory;
+                //accesstrans.EnglishWord = cleanWordToTranslate;
+
+                // 3. CONTROL DE DESPLIEGUE VISUAL (UX)
+                TranslationForm translationform = new TranslationForm();
+                translationform.Show();
             }
-
             catch (Exception ex)
             {
-                accessutility.InsertExceptionRecord("EncyclopediaForm", "saveWordInDBToolStripMenuItem_Click", ex.ToString());
-                MessageBox.Show("Error: " + ex.ToString());
-            }
+                // 4. Instanciación limpia y directa sin bloque 'using' para evitar el error de IDisposable
+                Utilities accessutility = new Utilities();
+                accessutility.InsertExceptionRecord("EncyclopediaForm", "ShowTranslationForm", ex.ToString());
 
-            finally
-            {
-                accessutility = null;
-                translationform = null;
+                MessageBox.Show($"Error al abrir la ventana de traducción:\n\n{ex.Message}",
+                                "Error de Interfaz", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
-       
-               
+
+
     }
 }

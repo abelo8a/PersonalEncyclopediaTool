@@ -8,7 +8,7 @@ using System.Text;
 
 namespace EncyclopediaApp
 {
-    public class Utilities
+    public class Utilities : IDisposable
     {
         // 1. Instanciamos la clase base de conexión de forma interna y encapsulada
         private readonly Connection _connection = new Connection();
@@ -267,4 +267,13 @@ namespace EncyclopediaApp
                 }
             }
         }
-#endregion
+        #endregion
+
+        public void Dispose()
+        {
+            // Este método le dice a .NET que puede limpiar este objeto de la RAM inmediatamente
+            GC.SuppressFinalize(this);
+        }
+
+    }
+}

@@ -1,4 +1,5 @@
-﻿using System;
+﻿using EncyclopediaApp.Data;
+using System;
 using System.Data;
 using System.Data.SqlClient;
 
@@ -168,10 +169,10 @@ namespace EncyclopediaApp
                 catch (Exception ex)
                 {
                     // PARCHE: Corrección del bug de telemetría (ahora sí registra la procedencia real de la clase Example)
-                    using (Utilities accessutility = new Utilities())
-                    {
-                        accessutility.InsertExceptionRecord("Class: Example", "DeleteExamples", ex.ToString());
-                    }
+                    Utilities accessutility = new Utilities();
+                    
+                    accessutility.InsertExceptionRecord("Class: Example", "DeleteExamples", ex.ToString());
+                    
                     throw;
                 }
             }

@@ -1,4 +1,5 @@
-﻿using System;
+﻿using EncyclopediaApp.Data;
+using System;
 using System.Data;
 using System.Data.SqlClient;
 
@@ -6,14 +7,17 @@ namespace EncyclopediaApp
 {
     public class DatabaseC
     {
-        // 1. Instanciamos la clase base de conexión de forma interna y encapsulada
         private readonly Connection _connection = new Connection();
+        // 1. Instanciamos la clase base de conexión de forma interna y encapsulada
+
 
         // PARCHE 1: Propiedad de instancia dinámica (0% riesgo de colisión o corrupción de rutas en memoria RAM)
+
         public string RootPath { get; set; }
 
         public DatabaseC()
         {
+           
             // Constructor limpio libre de auto-disposición prematura
         }
 
@@ -36,10 +40,10 @@ namespace EncyclopediaApp
                 catch (Exception ex)
                 {
                     // PARCHE 3: Registro de telemetría aislado sin MessageBox en la capa lógica de datos
-                    using (Utilities accessutility = new Utilities())
-                    {
-                        accessutility.InsertExceptionRecord("Class: DataBaseC", "ReduceLogFile", ex.ToString());
-                    }
+                    Utilities accessutility = new Utilities();
+                    
+                    accessutility.InsertExceptionRecord("Class: DataBaseC", "ReduceLogFile", ex.ToString());
+                    
                     throw; // Re-lanzamos para que la UI de WinForms administre la alerta visual
                 }
             }
@@ -66,10 +70,10 @@ namespace EncyclopediaApp
                 }
                 catch (Exception ex)
                 {
-                    using (Utilities accessutility = new Utilities())
-                    {
-                        accessutility.InsertExceptionRecord("Class: DataBaseC", "BackupDatabase", ex.ToString());
-                    }
+                    Utilities accessutility = new Utilities();
+                    
+                    accessutility.InsertExceptionRecord("Class: DataBaseC", "BackupDatabase", ex.ToString());
+                    
                     throw;
                 }
             }
@@ -107,10 +111,10 @@ namespace EncyclopediaApp
                 }
                 catch (Exception ex)
                 {
-                    using (Utilities accessutility = new Utilities())
-                    {
-                        accessutility.InsertExceptionRecord("Class: DataBaseC", "GetDatabaseSize", ex.ToString());
-                    }
+                    Utilities accessutility = new Utilities();
+                    
+                    accessutility.InsertExceptionRecord("Class: DataBaseC", "GetDatabaseSize", ex.ToString());
+                    
                     throw;
                 }
             }

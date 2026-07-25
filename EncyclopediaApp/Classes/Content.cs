@@ -44,10 +44,10 @@ namespace EncyclopediaApp
                 catch (Exception ex)
                 {
                     // PARCHE 4: Registro de telemetría aislado sin MessageBox en capa de datos
-                    using (Utilities accessutility = new Utilities())
-                    {
-                        accessutility.InsertExceptionRecord("Class: Content", "AddContentDetail", ex.ToString());
-                    }
+                    Utilities accessutility = new Utilities();
+                    
+                    accessutility.InsertExceptionRecord("Class: Content", "AddContentDetail", ex.ToString());
+                    
                     throw; // Propagamos el error para control del formulario en la interfaz gráfica
                 }
             }
@@ -76,10 +76,10 @@ namespace EncyclopediaApp
                 }
                 catch (Exception ex)
                 {
-                    using (Utilities accessutility = new Utilities())
-                    {
-                        accessutility.InsertExceptionRecord("Class: Content", "GetTopicContentNumberOfLines", ex.ToString());
-                    }
+                    Utilities accessutility = new Utilities();
+                    
+                    accessutility.InsertExceptionRecord("Class: Content", "GetTopicContentNumberOfLines", ex.ToString());
+                    
                     throw;
                 }
             }
@@ -106,10 +106,10 @@ namespace EncyclopediaApp
                 }
                 catch (Exception ex)
                 {
-                    using (Utilities accessutility = new Utilities())
-                    {
-                        accessutility.InsertExceptionRecord("Class: Content", "GetTopicContentLine", ex.ToString());
-                    }
+                    Utilities accessutility = new Utilities();
+                    
+                    accessutility.InsertExceptionRecord("Class: Content", "GetTopicContentLine", ex.ToString());
+                    
                     throw;
                 }
             }
@@ -142,10 +142,10 @@ namespace EncyclopediaApp
                 }
                 catch (Exception ex)
                 {
-                    using (Utilities accessutility = new Utilities())
-                    {
-                        accessutility.InsertExceptionRecord("Class: Content", "GetAllTopicContent", ex.ToString());
-                    }
+                    Utilities accessutility = new Utilities();
+                    
+                    accessutility.InsertExceptionRecord("Class: Content", "GetAllTopicContent", ex.ToString());
+                    
                     if (datatable != null) datatable.Dispose();
                     throw;
                 }
@@ -171,10 +171,10 @@ namespace EncyclopediaApp
                 }
                 catch (Exception ex)
                 {
-                    using (Utilities accessutility = new Utilities())
-                    {
-                        accessutility.InsertExceptionRecord("Class: Content", "DeleteContentDetail", ex.ToString());
-                    }
+                    Utilities accessutility = new Utilities();
+                    
+                    accessutility.InsertExceptionRecord("Class: Content", "DeleteContentDetail", ex.ToString());
+                    
                     throw;
                 }
             }

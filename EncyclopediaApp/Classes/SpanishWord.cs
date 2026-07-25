@@ -48,10 +48,10 @@ namespace EncyclopediaApp
                 catch (Exception ex)
                 {
                     // Registro de telemetría limpio y desacoplado (sin MessageBox en la capa lógica)
-                    using (Utilities accessutility = new Utilities())
-                    {
-                        accessutility.InsertExceptionRecord("Class: SpanishWord", "AddSpanishWord", ex.ToString());
-                    }
+                    Utilities accessutility = new Utilities();
+                    
+                    accessutility.InsertExceptionRecord("Class: SpanishWord", "AddSpanishWord", ex.ToString());
+                    
                     throw; // Propagamos el error para que la UI en WinForms determine la alerta visual
                 }
             }
